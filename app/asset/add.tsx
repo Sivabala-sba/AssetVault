@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { View, StyleSheet, ScrollView, TouchableOpacity, Alert } from 'react-native';
-import { Text } from 'react-native-paper';
+import { Text, ActivityIndicator } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -10,12 +10,15 @@ import { Card } from '../../src/components/common/Card';
 import { AssetForm, AssetFormData } from '../../src/components/asset/AssetForm';
 import { CameraScannerModal } from '../../src/components/document/CameraScannerModal';
 import { DocumentPickerModal } from '../../src/components/document/DocumentPickerModal';
+import { ReviewExtractionView } from '../../src/components/document/ReviewExtractionView';
 import { assetRepository } from '../../src/db/assets';
+import { recognizeDocumentsText, OcrServiceError } from '../../src/services/ocr';
+import { extractDocumentFields, OcrExtractionResult } from '../../src/logic/ocrExtraction';
 import { generateId } from '../../src/utils/id';
 import { Radius, Spacing, Typography } from '../../src/theme/tokens';
 import type { Asset, AssetDocument, DocumentType } from '../../src/types/models';
 
-type AddMode = 'options' | 'form';
+type AddMode = 'options' | 'processing' | 'review' | 'form';
 
 interface OptionItem {
   id: string;
@@ -86,9 +89,13 @@ export default function AddAssetScreen() {
   const [cameraModalVisible, setCameraModalVisible] = useState(false);
   const [cameraType, setCameraType] = useState<DocumentType>('invoice');
   const [pickerModalVisible, setPickerModalVisible] = useState(false);
+  const [extractionResult, setExtractionResult] = useState<OcrExtractionResult | null>(null);
+  const [prefillValues, setPrefillValues] = useState<Partial<Asset>>({});
 
   const handleOptionPress = (option: OptionItem) => {
     if (option.id === 'manual') {
+      setPrefillValues({ documents: attachedDocs });
+      setExtractionResult(null);
       setMode('form');
     } else if (option.id === 'upload_doc') {
       setPickerModalVisible(true);
@@ -98,15 +105,69 @@ export default function AddAssetScreen() {
     }
   };
 
+  const runOcrAndTransition = async (newDocs: AssetDocument[], hintType: DocumentType) => {
+    const combinedDocs = [...attachedDocs, ...newDocs];
+    setAttachedDocs(combinedDocs);
+    setMode('processing');
+
+    try {
+      const ocrResult = await recognizeDocumentsText(
+        newDocs.map((d) => ({ uri: d.fileUri, mimeType: d.mimeType }))
+      );
+
+      // Persist full recognised text with the documents for later search
+      const docsWithOcr = combinedDocs.map((doc) => ({
+        ...doc,
+        extractedText: doc.extractedText || ocrResult.fullText,
+      }));
+      setAttachedDocs(docsWithOcr);
+
+      const extracted = extractDocumentFields(ocrResult.fullText, hintType);
+      setExtractionResult(extracted);
+      setMode('review');
+    } catch (err: any) {
+      // Friendly fallback to manual form with image/PDF attached
+      const isNoText = err instanceof OcrServiceError && err.reason === 'NO_TEXT_FOUND';
+      Alert.alert(
+        t('ocr.fallbackUnavailableTitle'),
+        isNoText ? t('ocr.fallbackFailedDesc') : t('ocr.fallbackUnavailableDesc'),
+        [{ text: t('common.ok') }]
+      );
+      setExtractionResult(null);
+      setPrefillValues({ documents: combinedDocs });
+      setMode('form');
+    }
+  };
+
   const handleCameraSaved = (docs: AssetDocument[]) => {
-    setAttachedDocs((prev) => [...prev, ...docs]);
     setCameraModalVisible(false);
-    setMode('form');
+    runOcrAndTransition(docs, cameraType);
   };
 
   const handlePickerSelected = (docs: AssetDocument[]) => {
-    setAttachedDocs((prev) => [...prev, ...docs]);
     setPickerModalVisible(false);
+    runOcrAndTransition(docs, docs[0]?.type || 'invoice');
+  };
+
+  const handleConfirmReviewSave = async (
+    formData: AssetFormData,
+    updatedDocs: AssetDocument[]
+  ) => {
+    await handleSaveAsset({
+      ...formData,
+      documents: updatedDocs,
+    });
+  };
+
+  const handleOpenFullFormFromReview = (
+    partialData: Partial<AssetFormData>,
+    updatedDocs: AssetDocument[]
+  ) => {
+    setAttachedDocs(updatedDocs);
+    setPrefillValues({
+      ...partialData,
+      documents: updatedDocs,
+    });
     setMode('form');
   };
 
@@ -166,7 +227,9 @@ export default function AddAssetScreen() {
       <View style={[styles.topBar, { borderBottomColor: theme.custom.border }]}>
         <TouchableOpacity
           onPress={() => {
-            if (mode === 'form') {
+            if (mode === 'form' && extractionResult) {
+              setMode('review');
+            } else if (mode === 'form' || mode === 'review') {
               setMode('options');
             } else {
               router.back();
@@ -181,12 +244,33 @@ export default function AddAssetScreen() {
           />
         </TouchableOpacity>
         <Text style={[styles.topTitle, { color: theme.colors.onSurface }]}>
-          {mode === 'form' ? t('assetForm.newTitle') : t('addAsset.title')}
+          {mode === 'review'
+            ? t('ocr.reviewTitle')
+            : mode === 'form'
+            ? t('assetForm.newTitle')
+            : t('addAsset.title')}
         </Text>
         <View style={styles.backBtn} />
       </View>
 
-      {mode === 'options' ? (
+      {mode === 'processing' ? (
+        <View style={styles.processingContainer}>
+          <ActivityIndicator size="large" color={theme.colors.primary} />
+          <Text style={[styles.processingTitle, { color: theme.colors.onSurface }]}>
+            {t('ocr.readingTitle')}
+          </Text>
+          <Text style={[styles.processingSubtitle, { color: theme.custom.textSecondary }]}>
+            {t('ocr.readingSubtitle')}
+          </Text>
+        </View>
+      ) : mode === 'review' && extractionResult ? (
+        <ReviewExtractionView
+          extraction={extractionResult}
+          documents={attachedDocs}
+          onConfirmSave={handleConfirmReviewSave}
+          onOpenFullForm={handleOpenFullFormFromReview}
+        />
+      ) : mode === 'options' ? (
         <ScrollView
           contentContainerStyle={styles.optionsContent}
           showsVerticalScrollIndicator={false}
@@ -276,7 +360,11 @@ export default function AddAssetScreen() {
         </ScrollView>
       ) : (
         <AssetForm
-          initialValues={{ documents: attachedDocs }}
+          initialValues={
+            Object.keys(prefillValues).length > 0
+              ? prefillValues
+              : { documents: attachedDocs }
+          }
           onSubmit={handleSaveAsset}
         />
       )}
@@ -376,5 +464,22 @@ const styles = StyleSheet.create({
     ...Typography.labelSmall,
     fontSize: 10,
     fontWeight: '600',
+  },
+  processingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: Spacing.xl,
+  },
+  processingTitle: {
+    ...Typography.titleMedium,
+    fontWeight: '700',
+    marginTop: Spacing.lg,
+    textAlign: 'center',
+  },
+  processingSubtitle: {
+    ...Typography.bodyMedium,
+    marginTop: Spacing.sm,
+    textAlign: 'center',
   },
 });

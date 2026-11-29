@@ -4,14 +4,15 @@
   "main": "expo-router/entry",
   "scripts": {
     "start": "expo start",
-    "android": "expo start --android",
-    "ios": "expo start --ios",
+    "android": "expo run:android",
+    "ios": "expo run:ios",
     "test": "jest --watchAll=false",
     "test:watch": "jest --watchAll",
     "lint": "eslint . --ext .ts,.tsx"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.2",
+    "@react-native-ml-kit/text-recognition": "^2.0.0",
     "@react-navigation/native": "^6.1.17",
     "date-fns": "^3.6.0",
     "drizzle-orm": "^0.30.10",

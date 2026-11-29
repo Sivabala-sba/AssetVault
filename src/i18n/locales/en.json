@@ -430,5 +430,42 @@
     "deleteFailed": "Failed to delete. Please try again.",
     "dbInit": "Database initialisation failed.",
     "unknown": "An unexpected error occurred."
+  },
+  "ocr": {
+    "readingTitle": "Reading document on device...",
+    "readingSubtitle": "All text recognition runs locally on your phone. Nothing is uploaded.",
+    "reviewTitle": "Review Extracted Details",
+    "reviewSubtitle": "Check highlighted fields below and tap Save when ready.",
+    "detectedType": "Detected Document Type",
+    "changeTypeHint": "Tap to change if needed",
+    "pleaseCheck": "Please check",
+    "originalDocument": "Original Document",
+    "tapToZoom": "Tap image to zoom & inspect",
+    "recognisedText": "Recognised Text (Saved for Search)",
+    "showRecognisedText": "Show recognised text",
+    "hideRecognisedText": "Hide recognised text",
+    "openFullForm": "Edit All Fields in Full Form",
+    "saveAsset": "Confirm & Save Asset",
+    "fallbackUnavailableTitle": "Manual Entry",
+    "fallbackUnavailableDesc": "On-device text recognition isn't available for this file or runtime. Your document is attached — please enter the details manually.",
+    "fallbackFailedDesc": "We couldn't clearly read text from this image. Your document is attached — please fill in the details manually.",
+    "vehicleFields": "Vehicle Document Details",
+    "registrationNumber": "Registration Number",
+    "chassisNumber": "Chassis / VIN Number",
+    "engineNumber": "Engine Number",
+    "fuelType": "Fuel Type",
+    "ownerName": "Owner Name",
+    "validUpto": "Valid Upto / Insurance Expiry",
+    "rtoOrInsurer": "RTO / Insurer",
+    "gstin": "GSTIN (Detected)",
+    "classes": {
+      "receiptInvoice": "Receipt / Invoice",
+      "warrantyCard": "Warranty Card",
+      "productLabel": "Product Label",
+      "vehicleDocument": "Vehicle Document",
+      "serviceBill": "Service Bill",
+      "manual": "User Manual",
+      "unknown": "Unknown"
+    }
   }
 }

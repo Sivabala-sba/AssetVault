@@ -26,3 +26,4 @@ export { DocumentPickerModal } from './document/DocumentPickerModal';
 export { CameraScannerModal } from './document/CameraScannerModal';
 export { EditDocumentModal } from './document/EditDocumentModal';
 export { CameraPermissionDialog } from './document/CameraPermissionDialog';
+export { ReviewExtractionView } from './document/ReviewExtractionView';
