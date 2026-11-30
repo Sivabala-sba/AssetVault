@@ -56,19 +56,23 @@ export async function initDatabase(): Promise<void> {
       frequencyMonths INTEGER NOT NULL,
       lastDoneDate    TEXT,
       nextDueDate     TEXT NOT NULL,
-      isSuggestion    INTEGER NOT NULL DEFAULT 1
+      isSuggestion    INTEGER NOT NULL DEFAULT 1,
+      reminderId      TEXT
     );
 
     CREATE TABLE IF NOT EXISTS service_history (
       id                 TEXT PRIMARY KEY NOT NULL,
       assetId            TEXT NOT NULL REFERENCES assets(id) ON DELETE CASCADE,
+      taskId             TEXT,
       date               TEXT NOT NULL,
       serviceProvider    TEXT NOT NULL,
       technicianName     TEXT,
       cost               REAL NOT NULL DEFAULT 0,
       workPerformed      TEXT NOT NULL,
       partsReplaced      TEXT,
-      invoiceDocumentId  TEXT
+      invoiceDocumentId  TEXT,
+      beforePhotos       TEXT NOT NULL DEFAULT '[]',
+      afterPhotos        TEXT NOT NULL DEFAULT '[]'
     );
 
     CREATE TABLE IF NOT EXISTS reminders (
@@ -84,4 +88,19 @@ export async function initDatabase(): Promise<void> {
       notificationTime TEXT DEFAULT '09:00'
     );
   `);
+
+  // Safe additive column migrations for existing databases
+  const alterStatements = [
+    `ALTER TABLE maintenance_tasks ADD COLUMN reminderId TEXT;`,
+    `ALTER TABLE service_history ADD COLUMN taskId TEXT;`,
+    `ALTER TABLE service_history ADD COLUMN beforePhotos TEXT NOT NULL DEFAULT '[]';`,
+    `ALTER TABLE service_history ADD COLUMN afterPhotos TEXT NOT NULL DEFAULT '[]';`,
+  ];
+  for (const stmt of alterStatements) {
+    try {
+      await db.execAsync(stmt);
+    } catch {
+      // Column already exists or in-memory DB; ignore
+    }
+  }
 }

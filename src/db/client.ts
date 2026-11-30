@@ -159,6 +159,29 @@ class InMemoryDatabase implements DatabaseClient {
       return { changes: 1 };
     }
 
+    // UPDATE maintenance_tasks
+    if (cleanSql.startsWith('UPDATE MAINTENANCE_TASKS SET')) {
+      const id = params[params.length - 1] as string;
+      const existing = this.maintenance.get(id) || {};
+      const setMatch = sql.match(/SET\s+([\s\S]+?)\s+WHERE id\s*=\s*\?/i);
+      if (setMatch) {
+        const assignPairs = setMatch[1].split(',').map((p) => p.trim());
+        assignPairs.forEach((pair, idx) => {
+          const colName = pair.split('=')[0].trim();
+          existing[colName] = params[idx];
+        });
+        this.maintenance.set(id, { ...existing, id });
+      }
+      return { changes: 1 };
+    }
+
+    // DELETE FROM maintenance_tasks WHERE id = ?
+    if (cleanSql.startsWith('DELETE FROM MAINTENANCE_TASKS WHERE ID')) {
+      const id = params[0] as string;
+      this.maintenance.delete(id);
+      return { changes: 1 };
+    }
+
     // INSERT INTO service_history
     if (cleanSql.startsWith('INSERT INTO SERVICE_HISTORY')) {
       const colMatch = sql.match(/INSERT INTO service_history\s*\(([^)]+)\)/i);
@@ -170,6 +193,13 @@ class InMemoryDatabase implements DatabaseClient {
         });
         if (row.id) this.serviceHistory.set(row.id as string, row);
       }
+      return { changes: 1 };
+    }
+
+    // DELETE FROM service_history WHERE id = ?
+    if (cleanSql.startsWith('DELETE FROM SERVICE_HISTORY WHERE ID')) {
+      const id = params[0] as string;
+      this.serviceHistory.delete(id);
       return { changes: 1 };
     }
 

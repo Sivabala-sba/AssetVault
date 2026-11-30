@@ -23,15 +23,19 @@ export interface AssetDocument {
 
 export interface MaintenanceTask {
   id: string;
+  assetId?: string;
   title: string;
   frequencyMonths: number;
   lastDoneDate?: string; // ISO date string
   nextDueDate: string;   // ISO date string
   isSuggestion: boolean;
+  reminderId?: string;
 }
 
 export interface ServiceHistoryEntry {
   id: string;
+  assetId?: string;
+  taskId?: string;
   date: string; // ISO date string
   serviceProvider: string;
   technicianName?: string;
@@ -39,6 +43,8 @@ export interface ServiceHistoryEntry {
   workPerformed: string;
   partsReplaced?: string;
   invoiceDocumentId?: string;
+  beforePhotos?: string[];
+  afterPhotos?: string[];
 }
 
 export type ReminderType =

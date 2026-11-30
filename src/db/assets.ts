@@ -67,11 +67,13 @@ async function getMaintenanceForAsset(assetId: string): Promise<MaintenanceTask[
   );
   return rows.map((r) => ({
     id:              r.id as string,
+    assetId:         (r.assetId as string) || assetId,
     title:           r.title as string,
     frequencyMonths: r.frequencyMonths as number,
     lastDoneDate:    r.lastDoneDate as string | undefined,
     nextDueDate:     r.nextDueDate as string,
     isSuggestion:    Boolean(r.isSuggestion),
+    reminderId:      r.reminderId as string | undefined,
   }));
 }
 
@@ -85,6 +87,8 @@ async function getServiceHistoryForAsset(assetId: string): Promise<ServiceHistor
   );
   return rows.map((r) => ({
     id:                r.id as string,
+    assetId:           (r.assetId as string) || assetId,
+    taskId:            r.taskId as string | undefined,
     date:              r.date as string,
     serviceProvider:   r.serviceProvider as string,
     technicianName:    r.technicianName as string | undefined,
@@ -92,6 +96,8 @@ async function getServiceHistoryForAsset(assetId: string): Promise<ServiceHistor
     workPerformed:     r.workPerformed as string,
     partsReplaced:     r.partsReplaced as string | undefined,
     invoiceDocumentId: r.invoiceDocumentId as string | undefined,
+    beforePhotos:      parseJson<string[]>(r.beforePhotos as string, []),
+    afterPhotos:       parseJson<string[]>(r.afterPhotos as string, []),
   }));
 }
 

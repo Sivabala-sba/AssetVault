@@ -27,3 +27,9 @@ export { CameraScannerModal } from './document/CameraScannerModal';
 export { EditDocumentModal } from './document/EditDocumentModal';
 export { CameraPermissionDialog } from './document/CameraPermissionDialog';
 export { ReviewExtractionView } from './document/ReviewExtractionView';
+
+// Maintenance
+export { MaintenanceSection } from './maintenance/MaintenanceSection';
+export { MaintenanceSuggestionCard } from './maintenance/MaintenanceSuggestionCard';
+export { MaintenanceTaskModal } from './maintenance/MaintenanceTaskModal';
+export { ServiceHistoryModal } from './maintenance/ServiceHistoryModal';

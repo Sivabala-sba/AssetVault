@@ -35,6 +35,7 @@ import { DocumentPickerModal } from '../../src/components/document/DocumentPicke
 import { DocumentViewerModal } from '../../src/components/document/DocumentViewerModal';
 import { EditDocumentModal } from '../../src/components/document/EditDocumentModal';
 import { DocumentCard } from '../../src/components/document/DocumentCard';
+import { MaintenanceSection } from '../../src/components/maintenance/MaintenanceSection';
 import type { Asset, Reminder, AssetDocument, DocumentType } from '../../src/types/models';
 
 export default function AssetDetailScreen() {
@@ -757,21 +758,17 @@ export default function AssetDetailScreen() {
           ))
         )}
 
-        {/* Section 3: Maintenance (Placeholder) */}
-        <Text style={[styles.sectionTitle, { color: theme.colors.primary }]}>
-          {t('assetDetail.maintenanceSection')}
-        </Text>
-        <Card variant="outlined" style={styles.placeholderCard}>
-          <MaterialCommunityIcons
-            name="wrench-outline"
-            size={28}
-            color={theme.custom.textSecondary}
-            style={styles.placeholderIcon}
-          />
-          <Text style={[styles.placeholderText, { color: theme.custom.textSecondary }]}>
-            {t('assetDetail.maintenanceComingSoon')}
-          </Text>
-        </Card>
+        {/* Section 3: Maintenance & Service History (Stage 7) */}
+        <MaintenanceSection
+          asset={asset}
+          onRefresh={fetchAsset}
+          onViewDocument={(docId) => {
+            const idx = (asset.documents || []).findIndex((d) => d.id === docId);
+            if (idx >= 0) {
+              handleOpenDocViewer(idx);
+            }
+          }}
+        />
 
         {/* Section 4: Documents (Stage 5) */}
         <View style={styles.sectionHeaderRow}>
