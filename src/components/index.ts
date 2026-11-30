@@ -11,6 +11,7 @@ export { SimpleDatePickerModal } from './common/SimpleDatePickerModal';
 // Asset
 export { AssetCard } from './asset/AssetCard';
 export { AssetForm, type AssetFormData } from './asset/AssetForm';
+export { AssetFilterModal } from './asset/AssetFilterModal';
 
 // Home
 export { SummaryCards } from './home/SummaryCards';

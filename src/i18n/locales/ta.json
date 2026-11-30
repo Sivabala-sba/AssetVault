@@ -516,5 +516,67 @@
     "deleteServiceMessage": "இந்த சேவை பதிவை நிச்சயமாக நீக்க வேண்டுமா?",
     "taskCreatedWithReminder": "பராமரிப்பு பணி மற்றும் நினைவூட்டல் அமைக்கப்பட்டது!",
     "serviceLoggedUpdatedTask": "சேவை பதிவு செய்யப்பட்டது மற்றும் அடுத்த தேதி புதுப்பிக்கப்பட்டது!"
+  },
+  "search": {
+    "placeholder": "பெயர், பிராண்ட், மாடல், சீரியல், குறிப்பு, OCR தேடுக...",
+    "filters": "வடிகட்டிகள்",
+    "sort": "வரிசை",
+    "clearAll": "அனைத்து வடிகட்டிகளையும் அழி",
+    "applyFilters": "வடிகட்டிகளைப் பயன்படுத்து",
+    "noMatchTitle": "இந்த வடிகட்டிகளுக்குப் பொருந்தும் சொத்துக்கள் இல்லை",
+    "noMatchSubtitle": "தேடல் சொல்லை மாற்றவும் அல்லது வடிகட்டிகளை அழிக்கவும்.",
+    "resultsCount": "{{count}} சொத்து(கள்) காட்டப்படுகின்றன",
+    "matchedIn": "பொருந்தியது: {{fields}}",
+    "matchFields": {
+      "name": "பெயர்",
+      "brand": "பிராண்ட்",
+      "modelNumber": "மாடல் எண்",
+      "serialNumber": "சீரியல் எண்",
+      "notes": "குறிப்புகள்",
+      "ocrText": "OCR ஆவண உரை"
+    },
+    "tags": {
+      "underWarranty": "உத்தரவாதத்தில்",
+      "needsService": "சேவை தேவை",
+      "highValue": "அதிக மதிப்பு",
+      "vehicle": "வாகனம்",
+      "kitchen": "சமையலறை",
+      "office": "அலுவலகம்",
+      "importantDocument": "முக்கிய ஆவணம்",
+      "receiptMissing": "ரசீது இல்லை"
+    },
+    "sortOptions": {
+      "recent": "சமீபத்தில் சேர்க்கப்பட்டவை",
+      "expiry": "காலாவதி தேதி",
+      "name": "பெயர் (A–Z)",
+      "priceDesc": "விலை (அதிகம்–குறைவு)",
+      "priceAsc": "விலை (குறைவு–அதிகம்)"
+    },
+    "filterGroups": {
+      "tags": "விரைவு குறிச்சொற்கள்",
+      "assetGroup": "வகை",
+      "allAssets": "அனைத்தும்",
+      "household": "வீட்டு உபயோகம்",
+      "vehicleOnly": "வாகனம்",
+      "category": "பிரிவு",
+      "brand": "பிராண்ட்",
+      "location": "இடம் / அறை",
+      "warrantyStatus": "உத்தரவாத நிலை",
+      "expiryRange": "காலாவதி தேதி வரம்பு",
+      "purchaseYear": "வாங்கிய ஆண்டு",
+      "documents": "ஆவணங்கள்",
+      "docsAll": "அனைத்தும்",
+      "docsAvailable": "உள்ளது",
+      "docsMissing": "இல்லை",
+      "overdueMaintenance": "தாமதமான பராமரிப்பு மட்டும்"
+    },
+    "expiryRanges": {
+      "all": "எதுவும்",
+      "expired": "காலாவதியானது",
+      "within30Days": "30 நாட்களுக்குள்",
+      "within60Days": "60 நாட்களுக்குள்",
+      "within90Days": "90 நாட்களுக்குள்",
+      "within1Year": "1 வருடத்திற்குள்"
+    }
   }
 }

@@ -516,5 +516,67 @@
     "deleteServiceMessage": "Are you sure you want to delete this service record?",
     "taskCreatedWithReminder": "Maintenance task and reminder scheduled!",
     "serviceLoggedUpdatedTask": "Service logged and next maintenance date updated!"
+  },
+  "search": {
+    "placeholder": "Search name, brand, model, serial, notes, OCR...",
+    "filters": "Filters",
+    "sort": "Sort",
+    "clearAll": "Clear All Filters",
+    "applyFilters": "Apply Filters",
+    "noMatchTitle": "No assets match these filters",
+    "noMatchSubtitle": "Try adjusting your search query or clearing active filters.",
+    "resultsCount": "{{count}} asset(s) shown",
+    "matchedIn": "Matched: {{fields}}",
+    "matchFields": {
+      "name": "Name",
+      "brand": "Brand",
+      "modelNumber": "Model No",
+      "serialNumber": "Serial No",
+      "notes": "Notes",
+      "ocrText": "OCR Document Text"
+    },
+    "tags": {
+      "underWarranty": "Under warranty",
+      "needsService": "Needs service",
+      "highValue": "High value",
+      "vehicle": "Vehicle",
+      "kitchen": "Kitchen",
+      "office": "Office",
+      "importantDocument": "Important document",
+      "receiptMissing": "Receipt missing"
+    },
+    "sortOptions": {
+      "recent": "Recently Added",
+      "expiry": "Expiry Date",
+      "name": "Name (A–Z)",
+      "priceDesc": "Price (High–Low)",
+      "priceAsc": "Price (Low–High)"
+    },
+    "filterGroups": {
+      "tags": "Quick Tags",
+      "assetGroup": "Type",
+      "allAssets": "All",
+      "household": "Household",
+      "vehicleOnly": "Vehicle",
+      "category": "Category",
+      "brand": "Brand",
+      "location": "Location / Room",
+      "warrantyStatus": "Warranty Status",
+      "expiryRange": "Expiry Date Range",
+      "purchaseYear": "Purchase Year",
+      "documents": "Documents",
+      "docsAll": "All",
+      "docsAvailable": "Available",
+      "docsMissing": "Missing",
+      "overdueMaintenance": "Overdue Maintenance Only"
+    },
+    "expiryRanges": {
+      "all": "Any",
+      "expired": "Already Expired",
+      "within30Days": "Within 30 Days",
+      "within60Days": "Within 60 Days",
+      "within90Days": "Within 90 Days",
+      "within1Year": "Within 1 Year"
+    }
   }
 }

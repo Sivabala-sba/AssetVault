@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, StyleSheet, Image } from 'react-native';
+import { View, StyleSheet, Image, TouchableOpacity } from 'react-native';
 import { Text } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
@@ -10,13 +10,23 @@ import { Radius, Spacing, Typography } from '../../theme/tokens';
 import { CATEGORY_MAP } from '../../constants/categories';
 import { getWarrantyInfo, getWarrantyRelativeText } from '../../logic/warranty';
 import type { Asset } from '../../types/models';
+import type { AssetTag, SearchMatchField } from '../../logic/search';
 
 interface AssetCardProps {
   asset: Asset;
   onPress: () => void;
+  matchedFields?: SearchMatchField[];
+  tags?: AssetTag[];
+  onTagPress?: (tag: AssetTag) => void;
 }
 
-export function AssetCard({ asset, onPress }: AssetCardProps) {
+export function AssetCard({
+  asset,
+  onPress,
+  matchedFields,
+  tags,
+  onTagPress,
+}: AssetCardProps) {
   const { t } = useTranslation();
   const theme = useAppTheme();
 
@@ -146,6 +156,73 @@ export function AssetCard({ asset, onPress }: AssetCardProps) {
               </View>
             ) : null}
           </View>
+
+          {/* Useful Tags (Stage 8) */}
+          {tags && tags.length > 0 && (
+            <View style={styles.tagsRow}>
+              {tags.slice(0, 3).map((tag) => {
+                const isWarning = tag === 'needsService' || tag === 'receiptMissing';
+                return (
+                  <TouchableOpacity
+                    key={tag}
+                    disabled={!onTagPress}
+                    onPress={() => onTagPress && onTagPress(tag)}
+                    style={[
+                      styles.tagPill,
+                      {
+                        backgroundColor: isWarning
+                          ? theme.dark
+                            ? 'rgba(245, 158, 11, 0.18)'
+                            : '#FEF3C7'
+                          : theme.colors.primaryContainer,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.tagPillText,
+                        {
+                          color: isWarning
+                            ? theme.dark
+                              ? '#FCD34D'
+                              : '#92400E'
+                            : theme.colors.primary,
+                        },
+                      ]}
+                    >
+                      {t(`search.tags.${tag}`)}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          )}
+
+          {/* Matched Field Indicator (Stage 8 Search) */}
+          {matchedFields && matchedFields.length > 0 && (
+            <View
+              style={[
+                styles.matchedBadge,
+                { backgroundColor: theme.custom.surfaceVariant },
+              ]}
+            >
+              <MaterialCommunityIcons
+                name="magnify"
+                size={12}
+                color={theme.colors.primary}
+              />
+              <Text
+                style={[styles.matchedText, { color: theme.colors.primary }]}
+                numberOfLines={1}
+              >
+                {t('search.matchedIn', {
+                  fields: matchedFields
+                    .map((f) => t(`search.matchFields.${f}`))
+                    .join(', '),
+                })}
+              </Text>
+            </View>
+          )}
         </View>
 
         {/* Chevron */}
@@ -237,6 +314,35 @@ const styles = StyleSheet.create({
   locationText: {
     ...Typography.labelSmall,
     fontSize: 11,
+  },
+  tagsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 4,
+    marginTop: 6,
+  },
+  tagPill: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: Radius.sm,
+  },
+  tagPillText: {
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  matchedBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: Radius.sm,
+    marginTop: 6,
+    gap: 4,
+  },
+  matchedText: {
+    fontSize: 11,
+    fontWeight: '600',
   },
   chevron: {
     marginLeft: Spacing.xs,
