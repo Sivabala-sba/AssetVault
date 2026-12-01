@@ -19,6 +19,9 @@ import { ExpiringSoonCard } from '../../src/components/home/ExpiringSoonCard';
 import { UpcomingTaskCard } from '../../src/components/home/UpcomingTaskCard';
 import { AllClearBanner } from '../../src/components/home/AllClearBanner';
 import { AssetCard } from '../../src/components/asset/AssetCard';
+import { Card } from '../../src/components/common/Card';
+import { getComplianceStatus } from '../../src/logic/vehicle';
+import { formatIndianDate } from '../../src/logic/formatting';
 import { assetRepository } from '../../src/db/assets';
 import { reminderRepository } from '../../src/db/reminders';
 import {
@@ -283,6 +286,101 @@ export default function HomeScreen() {
               </View>
             )}
 
+            {/* 5.5. My Vehicles Section (Stage 9) */}
+            {dashboard.vehicles.length > 0 && (
+              <View style={styles.section}>
+                <View style={styles.sectionHeaderRow}>
+                  <View style={styles.sectionTitleRow}>
+                    <MaterialCommunityIcons
+                      name="car-outline"
+                      size={20}
+                      color={theme.colors.primary}
+                      style={{ marginRight: 6 }}
+                    />
+                    <Text
+                      style={[
+                        styles.sectionTitle,
+                        { color: theme.colors.onSurface },
+                      ]}
+                    >
+                      {t('vehicle.dashboardSection')}
+                    </Text>
+                  </View>
+                  <TouchableOpacity
+                    onPress={() =>
+                      router.push({ pathname: '/(tabs)/assets', params: { filter: 'vehicle' } } as any)
+                    }
+                  >
+                    <Text style={[styles.seeAllText, { color: theme.colors.primary }]}>
+                      {t('vehicle.viewAllVehicles')}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+
+                {dashboard.vehicles.slice(0, 3).map((veh) => {
+                  const ins = getComplianceStatus(veh.insuranceExpiry);
+                  const puc = getComplianceStatus(veh.pucExpiry);
+                  return (
+                    <Card
+                      key={veh.id}
+                      variant="outlined"
+                      onPress={() => router.push(`/asset/${veh.id}` as any)}
+                      style={styles.vehicleCard}
+                    >
+                      <View style={styles.vehicleRow}>
+                        <View style={{ flex: 1 }}>
+                          <Text style={[styles.vehicleName, { color: theme.colors.onSurface }]}>
+                            {veh.name}
+                          </Text>
+                          {veh.registrationNumber ? (
+                            <Text style={[styles.vehicleReg, { color: theme.custom.textSecondary }]}>
+                              {veh.registrationNumber}
+                            </Text>
+                          ) : null}
+                        </View>
+                        <View style={styles.vehicleBadges}>
+                          {veh.insuranceExpiry && (
+                            <Text
+                              style={[
+                                styles.vehicleCompliance,
+                                {
+                                  color:
+                                    ins.status === 'expired'
+                                      ? theme.custom.statusDanger
+                                      : ins.status === 'expiringSoon'
+                                      ? theme.custom.statusWarning
+                                      : theme.custom.statusActive,
+                                },
+                              ]}
+                            >
+                              {t('vehicle.insuranceStatus')}: {formatIndianDate(veh.insuranceExpiry)}
+                            </Text>
+                          )}
+                          {veh.pucExpiry && (
+                            <Text
+                              style={[
+                                styles.vehicleCompliance,
+                                {
+                                  color:
+                                    puc.status === 'expired'
+                                      ? theme.custom.statusDanger
+                                      : puc.status === 'expiringSoon'
+                                      ? theme.custom.statusWarning
+                                      : theme.custom.statusActive,
+                                },
+                              ]}
+                            >
+                              {t('vehicle.pucStatus')}: {formatIndianDate(veh.pucExpiry)}
+                            </Text>
+                          )}
+                        </View>
+                      </View>
+                    </Card>
+                  );
+                })}
+              </View>
+            )}
+
             {/* 6. Recently Added Assets */}
             {dashboard.recentAssets.length > 0 && (
               <View style={styles.section}>
@@ -381,5 +479,31 @@ const styles = StyleSheet.create({
   seeAllText: {
     ...Typography.bodySmall,
     fontWeight: '700',
+  },
+  vehicleCard: {
+    padding: Spacing.md,
+    marginBottom: Spacing.sm,
+  },
+  vehicleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.sm,
+  },
+  vehicleName: {
+    ...Typography.titleSmall,
+    fontWeight: '700',
+  },
+  vehicleReg: {
+    ...Typography.bodySmall,
+    fontWeight: '600',
+  },
+  vehicleBadges: {
+    alignItems: 'flex-end',
+    gap: 2,
+  },
+  vehicleCompliance: {
+    fontSize: 11,
+    fontWeight: '600',
   },
 });

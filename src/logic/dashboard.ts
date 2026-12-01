@@ -42,6 +42,7 @@ export interface DashboardData {
   expiringSoon: ExpiringSoonItem[];
   upcomingTasks: UpcomingTaskItem[];
   recentAssets: Asset[];
+  vehicles: Asset[];
 }
 
 /**
@@ -166,6 +167,14 @@ export function getDashboardData(
     })
     .slice(0, 5);
 
+  const vehicles = assets
+    .filter((a) => a.category === 'vehicle')
+    .sort((a, b) => {
+      const t1 = new Date(a.createdAt || a.purchaseDate || 0).getTime();
+      const t2 = new Date(b.createdAt || b.purchaseDate || 0).getTime();
+      return t2 - t1;
+    });
+
   return {
     summary: {
       totalAssets: assets.length,
@@ -178,5 +187,6 @@ export function getDashboardData(
     expiringSoon,
     upcomingTasks: upcomingTasks.slice(0, 6),
     recentAssets,
+    vehicles,
   };
 }

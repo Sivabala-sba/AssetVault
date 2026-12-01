@@ -21,6 +21,8 @@ import { DocumentViewerModal } from './DocumentViewerModal';
 import { CATEGORIES } from '../../constants/categories';
 import { calculateWarrantyEndDate } from '../../logic/warranty';
 import { formatIndianDate } from '../../logic/formatting';
+import { format } from 'date-fns';
+import { generateId } from '../../utils/id';
 import {
   OcrDocumentClass,
   OcrExtractionResult,
@@ -140,7 +142,26 @@ export function ReviewExtractionView({
   const [validUpto, setValidUpto] = useState<string | undefined>(
     extraction.vehicle.validUpto.value
   );
-  const [rtoOrInsurer, setRtoOrInsurer] = useState(extraction.vehicle.rtoOrInsurer.value || '');
+  const [rtoOrInsurer, setRtoOrInsurer] = useState(
+    extraction.vehicle.insuranceProvider.value || extraction.vehicle.rtoOrInsurer.value || ''
+  );
+  const [policyNumber, setPolicyNumber] = useState(
+    extraction.vehicle.insurancePolicyNumber.value || ''
+  );
+  const [insuranceExpiry, setInsuranceExpiry] = useState<string | undefined>(
+    extraction.vehicle.insuranceExpiry.value
+  );
+  const [pucExpiry, setPucExpiry] = useState<string | undefined>(
+    extraction.vehicle.pucExpiry.value
+  );
+  const [registrationExpiry, setRegistrationExpiry] = useState<string | undefined>(
+    extraction.vehicle.registrationExpiry.value || extraction.vehicle.validUpto.value
+  );
+  const [odometerStr, setOdometerStr] = useState(
+    extraction.vehicle.odometerReading.value !== undefined
+      ? String(extraction.vehicle.odometerReading.value)
+      : ''
+  );
 
   // Track which fields user manually edited so amber highlight clears smoothly
   const [editedFields, setEditedFields] = useState<Record<string, boolean>>({});
@@ -190,12 +211,17 @@ export function ReviewExtractionView({
     const updatedDocs = buildUpdatedDocuments();
 
     if (isVehicle) {
-      const vehicleNotesParts: string[] = [];
-      if (regNumber.trim()) vehicleNotesParts.push(`Reg No: ${regNumber.trim()}`);
-      if (chassisNumber.trim()) vehicleNotesParts.push(`Chassis: ${chassisNumber.trim()}`);
-      if (engineNumber.trim()) vehicleNotesParts.push(`Engine: ${engineNumber.trim()}`);
-      if (fuelType.trim()) vehicleNotesParts.push(`Fuel: ${fuelType.trim()}`);
-      if (ownerName.trim()) vehicleNotesParts.push(`Owner: ${ownerName.trim()}`);
+      const odoKm = odometerStr ? parseFloat(odometerStr.replace(/[^0-9.]/g, '')) : undefined;
+      const odometerReadings =
+        odoKm && !isNaN(odoKm) && odoKm > 0
+          ? [
+              {
+                id: generateId('odo'),
+                date: purchaseDate || format(new Date(), 'yyyy-MM-dd'),
+                readingKm: odoKm,
+              },
+            ]
+          : [];
 
       return {
         name: productName.trim(),
@@ -207,9 +233,19 @@ export function ReviewExtractionView({
         purchasePrice: priceNum && !isNaN(priceNum) ? priceNum : undefined,
         warrantyProvider: rtoOrInsurer.trim() || undefined,
         warrantyStartDate: purchaseDate || undefined,
-        warrantyEndDate: validUpto || undefined,
+        warrantyEndDate: insuranceExpiry || registrationExpiry || validUpto || undefined,
         customerCareNumber: customerCareNumber.trim() || undefined,
-        notes: vehicleNotesParts.length > 0 ? vehicleNotesParts.join('\n') : undefined,
+        registrationNumber: regNumber.trim() || undefined,
+        chassisNumber: chassisNumber.trim() || undefined,
+        engineNumber: engineNumber.trim() || undefined,
+        fuelType: fuelType.trim() || undefined,
+        insuranceProvider: rtoOrInsurer.trim() || undefined,
+        insurancePolicyNumber: policyNumber.trim() || undefined,
+        insuranceExpiry: insuranceExpiry || undefined,
+        pucExpiry: pucExpiry || undefined,
+        registrationExpiry: registrationExpiry || validUpto || undefined,
+        odometerReadings,
+        notes: ownerName.trim() ? `Owner: ${ownerName.trim()}` : undefined,
         photos: [],
         documents: updatedDocs,
       };
@@ -458,6 +494,50 @@ export function ReviewExtractionView({
                 value={rtoOrInsurer}
                 onChangeText={setRtoOrInsurer}
                 placeholder="e.g. ICICI Lombard / RTO Chennai"
+              />
+            </View>
+
+            <View style={styles.fieldWrap}>
+              <AppTextField
+                label={t('vehicle.insurancePolicyNumber')}
+                value={policyNumber}
+                onChangeText={setPolicyNumber}
+              />
+            </View>
+
+            <View style={styles.fieldWrap}>
+              <AppTextField
+                label={t('vehicle.insuranceExpiry')}
+                value={insuranceExpiry || ''}
+                onChangeText={(val) => setInsuranceExpiry(val || undefined)}
+                placeholder="YYYY-MM-DD"
+              />
+            </View>
+
+            <View style={styles.fieldWrap}>
+              <AppTextField
+                label={t('vehicle.pucExpiry')}
+                value={pucExpiry || ''}
+                onChangeText={(val) => setPucExpiry(val || undefined)}
+                placeholder="YYYY-MM-DD"
+              />
+            </View>
+
+            <View style={styles.fieldWrap}>
+              <AppTextField
+                label={t('vehicle.registrationExpiry')}
+                value={registrationExpiry || ''}
+                onChangeText={(val) => setRegistrationExpiry(val || undefined)}
+                placeholder="YYYY-MM-DD"
+              />
+            </View>
+
+            <View style={styles.fieldWrap}>
+              <AppTextField
+                label={t('vehicle.currentOdometer')}
+                value={odometerStr}
+                onChangeText={(val) => setOdometerStr(val.replace(/[^0-9]/g, ''))}
+                keyboardType="numeric"
               />
             </View>
 

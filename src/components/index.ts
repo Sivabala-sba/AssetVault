@@ -34,3 +34,6 @@ export { MaintenanceSection } from './maintenance/MaintenanceSection';
 export { MaintenanceSuggestionCard } from './maintenance/MaintenanceSuggestionCard';
 export { MaintenanceTaskModal } from './maintenance/MaintenanceTaskModal';
 export { ServiceHistoryModal } from './maintenance/ServiceHistoryModal';
+
+// Vehicle
+export { VehicleSection } from './vehicle/VehicleSection';

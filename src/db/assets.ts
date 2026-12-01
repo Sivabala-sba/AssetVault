@@ -1,5 +1,5 @@
 import { getDb } from './client';
-import type { Asset, AssetDocument, MaintenanceTask, ServiceHistoryEntry, Reminder } from '../types/models';
+import type { Asset, AssetDocument, MaintenanceTask, ServiceHistoryEntry, Reminder, OdometerReading } from '../types/models';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -30,6 +30,16 @@ function rowToAsset(row: Record<string, unknown>): Omit<Asset, 'documents' | 'ma
     exclusions:             row.exclusions as string | undefined,
     customerCareNumber:     row.customerCareNumber as string | undefined,
     claimInstructions:      row.claimInstructions as string | undefined,
+    registrationNumber:     row.registrationNumber as string | undefined,
+    chassisNumber:          row.chassisNumber as string | undefined,
+    engineNumber:           row.engineNumber as string | undefined,
+    fuelType:               row.fuelType as string | undefined,
+    insuranceProvider:      row.insuranceProvider as string | undefined,
+    insurancePolicyNumber:  row.insurancePolicyNumber as string | undefined,
+    insuranceExpiry:        row.insuranceExpiry as string | undefined,
+    pucExpiry:              row.pucExpiry as string | undefined,
+    registrationExpiry:     row.registrationExpiry as string | undefined,
+    odometerReadings:       parseJson<OdometerReading[]>(row.odometerReadings as string, []),
     notes:                  row.notes as string | undefined,
     photos:                 parseJson<string[]>(row.photos as string, []),
     createdAt:              row.createdAt as string,
@@ -165,8 +175,11 @@ export const assetRepository = {
         purchaseDate, purchasePrice, seller, invoiceNumber, location,
         warrantyProvider, warrantyStartDate, warrantyEndDate, warrantyDurationMonths,
         coverageDetails, exclusions, customerCareNumber, claimInstructions,
+        registrationNumber, chassisNumber, engineNumber, fuelType,
+        insuranceProvider, insurancePolicyNumber, insuranceExpiry, pucExpiry,
+        registrationExpiry, odometerReadings,
         notes, photos, createdAt, updatedAt
-      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       [
         asset.id, asset.name, asset.category,
         asset.brand ?? null, asset.modelNumber ?? null, asset.serialNumber ?? null,
@@ -177,6 +190,11 @@ export const assetRepository = {
         asset.warrantyEndDate ?? null, asset.warrantyDurationMonths ?? null,
         asset.coverageDetails ?? null, asset.exclusions ?? null,
         asset.customerCareNumber ?? null, asset.claimInstructions ?? null,
+        asset.registrationNumber ?? null, asset.chassisNumber ?? null,
+        asset.engineNumber ?? null, asset.fuelType ?? null,
+        asset.insuranceProvider ?? null, asset.insurancePolicyNumber ?? null,
+        asset.insuranceExpiry ?? null, asset.pucExpiry ?? null,
+        asset.registrationExpiry ?? null, JSON.stringify(asset.odometerReadings || []),
         asset.notes ?? null,
         JSON.stringify(asset.photos), asset.createdAt, asset.updatedAt,
       ]
@@ -218,6 +236,9 @@ export const assetRepository = {
         purchaseDate=?, purchasePrice=?, seller=?, invoiceNumber=?, location=?,
         warrantyProvider=?, warrantyStartDate=?, warrantyEndDate=?, warrantyDurationMonths=?,
         coverageDetails=?, exclusions=?, customerCareNumber=?, claimInstructions=?,
+        registrationNumber=?, chassisNumber=?, engineNumber=?, fuelType=?,
+        insuranceProvider=?, insurancePolicyNumber=?, insuranceExpiry=?, pucExpiry=?,
+        registrationExpiry=?, odometerReadings=?,
         notes=?, photos=?, updatedAt=?
        WHERE id=?`,
       [
@@ -230,6 +251,11 @@ export const assetRepository = {
         asset.warrantyEndDate ?? null, asset.warrantyDurationMonths ?? null,
         asset.coverageDetails ?? null, asset.exclusions ?? null,
         asset.customerCareNumber ?? null, asset.claimInstructions ?? null,
+        asset.registrationNumber ?? null, asset.chassisNumber ?? null,
+        asset.engineNumber ?? null, asset.fuelType ?? null,
+        asset.insuranceProvider ?? null, asset.insurancePolicyNumber ?? null,
+        asset.insuranceExpiry ?? null, asset.pucExpiry ?? null,
+        asset.registrationExpiry ?? null, JSON.stringify(asset.odometerReadings || []),
         asset.notes ?? null,
         JSON.stringify(asset.photos), now,
         asset.id,

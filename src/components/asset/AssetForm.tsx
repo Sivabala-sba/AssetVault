@@ -27,10 +27,12 @@ import {
 } from '../../constants/categories';
 import { calculateWarrantyEndDate } from '../../logic/warranty';
 import { formatIndianDate } from '../../logic/formatting';
+import { format } from 'date-fns';
+import { generateId } from '../../utils/id';
 import { DocumentPickerModal } from '../document/DocumentPickerModal';
 import { DocumentViewerModal } from '../document/DocumentViewerModal';
 import { DocumentCard } from '../document/DocumentCard';
-import type { Asset, AssetCategory, AssetDocument } from '../../types/models';
+import type { Asset, AssetCategory, AssetDocument, OdometerReading } from '../../types/models';
 
 export interface AssetFormData {
   name: string;
@@ -54,6 +56,17 @@ export interface AssetFormData {
   exclusions?: string;
   customerCareNumber?: string;
   claimInstructions?: string;
+  // Vehicle-specific fields (Stage 9)
+  registrationNumber?: string;
+  chassisNumber?: string;
+  engineNumber?: string;
+  fuelType?: string;
+  insuranceProvider?: string;
+  insurancePolicyNumber?: string;
+  insuranceExpiry?: string;
+  pucExpiry?: string;
+  registrationExpiry?: string;
+  odometerReadings?: OdometerReading[];
   notes?: string;
   photos: string[];
   documents?: AssetDocument[];
@@ -120,6 +133,31 @@ export function AssetForm({
   const [claimInstructions, setClaimInstructions] = useState(
     initialValues?.claimInstructions || ''
   );
+
+  // Vehicle form states (Stage 9)
+  const [registrationNumber, setRegistrationNumber] = useState(
+    initialValues?.registrationNumber || ''
+  );
+  const [chassisNumber, setChassisNumber] = useState(initialValues?.chassisNumber || '');
+  const [engineNumber, setEngineNumber] = useState(initialValues?.engineNumber || '');
+  const [fuelType, setFuelType] = useState(initialValues?.fuelType || '');
+  const [insuranceProvider, setInsuranceProvider] = useState(
+    initialValues?.insuranceProvider || ''
+  );
+  const [insurancePolicyNumber, setInsurancePolicyNumber] = useState(
+    initialValues?.insurancePolicyNumber || ''
+  );
+  const [insuranceExpiry, setInsuranceExpiry] = useState<string | undefined>(
+    initialValues?.insuranceExpiry
+  );
+  const [pucExpiry, setPucExpiry] = useState<string | undefined>(initialValues?.pucExpiry);
+  const [registrationExpiry, setRegistrationExpiry] = useState<string | undefined>(
+    initialValues?.registrationExpiry
+  );
+  const [odometerInput, setOdometerInput] = useState('');
+  const [insuranceExpiryModalVisible, setInsuranceExpiryModalVisible] = useState(false);
+  const [pucExpiryModalVisible, setPucExpiryModalVisible] = useState(false);
+  const [regExpiryModalVisible, setRegExpiryModalVisible] = useState(false);
 
   // Track if expiry was auto-calculated
   const [isAutoCalculated, setIsAutoCalculated] = useState(
@@ -249,6 +287,19 @@ export function AssetForm({
       const durationNum = warrantyDurationStr
         ? parseInt(warrantyDurationStr.replace(/[^0-9]/g, ''), 10)
         : undefined;
+      const odoKm = odometerInput ? parseFloat(odometerInput.replace(/[^0-9.]/g, '')) : undefined;
+      const existingReadings = initialValues?.odometerReadings || [];
+      const updatedReadings: OdometerReading[] =
+        odoKm && !isNaN(odoKm) && odoKm > 0
+          ? [
+              ...existingReadings,
+              {
+                id: generateId('odo'),
+                date: format(new Date(), 'yyyy-MM-dd'),
+                readingKm: odoKm,
+              },
+            ]
+          : existingReadings;
 
       await onSubmit({
         name: name.trim(),
@@ -272,6 +323,21 @@ export function AssetForm({
         exclusions: exclusions.trim() || undefined,
         customerCareNumber: customerCareNumber.trim() || undefined,
         claimInstructions: claimInstructions.trim() || undefined,
+        // Vehicle fields (Stage 9)
+        registrationNumber:
+          category === 'vehicle' ? registrationNumber.trim() || undefined : undefined,
+        chassisNumber: category === 'vehicle' ? chassisNumber.trim() || undefined : undefined,
+        engineNumber: category === 'vehicle' ? engineNumber.trim() || undefined : undefined,
+        fuelType: category === 'vehicle' ? fuelType.trim() || undefined : undefined,
+        insuranceProvider:
+          category === 'vehicle' ? insuranceProvider.trim() || undefined : undefined,
+        insurancePolicyNumber:
+          category === 'vehicle' ? insurancePolicyNumber.trim() || undefined : undefined,
+        insuranceExpiry: category === 'vehicle' ? insuranceExpiry || undefined : undefined,
+        pucExpiry: category === 'vehicle' ? pucExpiry || undefined : undefined,
+        registrationExpiry:
+          category === 'vehicle' ? registrationExpiry || undefined : undefined,
+        odometerReadings: category === 'vehicle' ? updatedReadings : undefined,
         notes: notes.trim() || undefined,
         photos,
         documents,
@@ -576,6 +642,96 @@ export function AssetForm({
           style={styles.field}
         />
 
+        {/* Section 3.5: Vehicle Details & Compliance (Stage 9) */}
+        {category === 'vehicle' && (
+          <View>
+            <Text style={[styles.sectionTitle, { color: theme.colors.primary, marginTop: Spacing.xl }]}>
+              {t('vehicle.sectionTitle')}
+            </Text>
+
+            <AppTextField
+              label={t('vehicle.registrationNumber')}
+              value={registrationNumber}
+              onChangeText={setRegistrationNumber}
+              placeholder={t('vehicle.registrationPlaceholder')}
+              autoCapitalize="characters"
+              style={styles.field}
+            />
+
+            <AppTextField
+              label={t('vehicle.chassisNumber')}
+              value={chassisNumber}
+              onChangeText={setChassisNumber}
+              autoCapitalize="characters"
+              style={styles.field}
+            />
+
+            <AppTextField
+              label={t('vehicle.engineNumber')}
+              value={engineNumber}
+              onChangeText={setEngineNumber}
+              autoCapitalize="characters"
+              style={styles.field}
+            />
+
+            <AppTextField
+              label={t('vehicle.fuelType')}
+              value={fuelType}
+              onChangeText={setFuelType}
+              placeholder="Petrol, Diesel, Electric, CNG"
+              style={styles.field}
+            />
+
+            <AppTextField
+              label={t('vehicle.insuranceProvider')}
+              value={insuranceProvider}
+              onChangeText={setInsuranceProvider}
+              placeholder={t('vehicle.insuranceProviderPlaceholder')}
+              style={styles.field}
+            />
+
+            <AppTextField
+              label={t('vehicle.insurancePolicyNumber')}
+              value={insurancePolicyNumber}
+              onChangeText={setInsurancePolicyNumber}
+              style={styles.field}
+            />
+
+            <View style={styles.field}>
+              <DatePickerField
+                label={t('vehicle.insuranceExpiry')}
+                value={insuranceExpiry}
+                onPress={() => setInsuranceExpiryModalVisible(true)}
+              />
+            </View>
+
+            <View style={styles.field}>
+              <DatePickerField
+                label={t('vehicle.pucExpiry')}
+                value={pucExpiry}
+                onPress={() => setPucExpiryModalVisible(true)}
+              />
+            </View>
+
+            <View style={styles.field}>
+              <DatePickerField
+                label={t('vehicle.registrationExpiry')}
+                value={registrationExpiry}
+                onPress={() => setRegExpiryModalVisible(true)}
+              />
+            </View>
+
+            <AppTextField
+              label={t('vehicle.currentOdometer')}
+              value={odometerInput}
+              onChangeText={(txt) => setOdometerInput(txt.replace(/[^0-9]/g, ''))}
+              placeholder="e.g. 12500"
+              keyboardType="numeric"
+              style={styles.field}
+            />
+          </View>
+        )}
+
         {/* Section 4: Location & Notes */}
         <Text style={[styles.sectionTitle, { color: theme.colors.primary, marginTop: Spacing.xl }]}>
           {t('assetForm.locationSection')}
@@ -745,6 +901,49 @@ export function AssetForm({
           setWarrantyEndModalVisible(false);
         }}
         onDismiss={() => setWarrantyEndModalVisible(false)}
+      />
+
+      {/* Vehicle Expiry Pickers (Stage 9) */}
+      <SimpleDatePickerModal
+        visible={insuranceExpiryModalVisible}
+        value={insuranceExpiry}
+        onConfirm={(iso) => {
+          setInsuranceExpiry(iso);
+          setInsuranceExpiryModalVisible(false);
+        }}
+        onClear={() => {
+          setInsuranceExpiry(undefined);
+          setInsuranceExpiryModalVisible(false);
+        }}
+        onDismiss={() => setInsuranceExpiryModalVisible(false)}
+      />
+
+      <SimpleDatePickerModal
+        visible={pucExpiryModalVisible}
+        value={pucExpiry}
+        onConfirm={(iso) => {
+          setPucExpiry(iso);
+          setPucExpiryModalVisible(false);
+        }}
+        onClear={() => {
+          setPucExpiry(undefined);
+          setPucExpiryModalVisible(false);
+        }}
+        onDismiss={() => setPucExpiryModalVisible(false)}
+      />
+
+      <SimpleDatePickerModal
+        visible={regExpiryModalVisible}
+        value={registrationExpiry}
+        onConfirm={(iso) => {
+          setRegistrationExpiry(iso);
+          setRegExpiryModalVisible(false);
+        }}
+        onClear={() => {
+          setRegistrationExpiry(undefined);
+          setRegExpiryModalVisible(false);
+        }}
+        onDismiss={() => setRegExpiryModalVisible(false)}
       />
 
       {/* Template & Category Selector Modal */}

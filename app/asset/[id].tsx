@@ -36,6 +36,7 @@ import { DocumentViewerModal } from '../../src/components/document/DocumentViewe
 import { EditDocumentModal } from '../../src/components/document/EditDocumentModal';
 import { DocumentCard } from '../../src/components/document/DocumentCard';
 import { MaintenanceSection } from '../../src/components/maintenance/MaintenanceSection';
+import { VehicleSection } from '../../src/components/vehicle/VehicleSection';
 import type { Asset, Reminder, AssetDocument, DocumentType } from '../../src/types/models';
 
 export default function AssetDetailScreen() {
@@ -715,6 +716,16 @@ export default function AssetDetailScreen() {
             onSkip={handleSkipSuggestion}
           />
         )}
+
+        {/* Vehicle Details, Compliance, Odometer & Reminder Suggestions (Stage 9) */}
+        <VehicleSection
+          asset={asset}
+          onRefresh={fetchAsset}
+          onEditReminderSuggestion={(template) => {
+            setEditingReminder(template);
+            setFormModalVisible(true);
+          }}
+        />
 
         {/* Section: Reminders & Alerts (Stage 3) */}
         <View style={styles.sectionHeaderRow}>

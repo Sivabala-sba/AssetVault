@@ -26,6 +26,12 @@ export interface VehicleExtractedFields {
   ownerName: ExtractedField<string>;
   validUpto: ExtractedField<string>; // ISO yyyy-MM-dd
   rtoOrInsurer: ExtractedField<string>;
+  insuranceProvider: ExtractedField<string>;
+  insurancePolicyNumber: ExtractedField<string>;
+  insuranceExpiry: ExtractedField<string>;
+  pucExpiry: ExtractedField<string>;
+  registrationExpiry: ExtractedField<string>;
+  odometerReading: ExtractedField<number>;
 }
 
 export interface OcrExtractionResult {
@@ -890,7 +896,7 @@ function extractVehicleFields(text: string): VehicleExtractedFields {
 
   const engineNumber = extractFieldByPattern(
     text,
-    /(?:engine|motor)\s*(?:no|number)?\s*[:\-]?\s*([A-Z0-9]{6,20})/i
+    /(?:engine|motor)\s*(?:no\.?|number)\s*[:\-]?\s*([A-Z0-9]{6,20})/i
   );
 
   const fuelMatch = text.match(
@@ -928,17 +934,86 @@ function extractVehicleFields(text: string): VehicleExtractedFields {
     confidence: 'low',
     needsCheck: false,
   };
+  let insuranceProvider: ExtractedField<string> = {
+    value: undefined,
+    confidence: 'low',
+    needsCheck: false,
+  };
   const matchedInsurer = KNOWN_INSURERS.find((ins) =>
     new RegExp(`\\b${ins.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(text)
   );
   if (matchedInsurer) {
     rtoOrInsurer = { value: matchedInsurer, confidence: 'high', needsCheck: false };
+    insuranceProvider = { value: matchedInsurer, confidence: 'high', needsCheck: false };
   } else {
     const rtoMatch = text.match(
       /(?:registering\s*authority|rto(?:\s*office)?|issuing\s*office)\s*[:\-]\s*([^\n]{3,45})/i
     );
     if (rtoMatch && rtoMatch[1]) {
       rtoOrInsurer = { value: rtoMatch[1].trim(), confidence: 'medium', needsCheck: false };
+    }
+  }
+
+  const insurancePolicyNumber = extractFieldByPattern(
+    text,
+    /(?:policy\s*(?:no|number|#)\.?|certificate\s*no\.?)\s*[:\-]?\s*([A-Z0-9\-\/]{5,30})/i
+  );
+
+  // Insurance Expiry (look for Period of Insurance ... to <date> or Insurance Valid Upto)
+  let insuranceExpiry: ExtractedField<string> = {
+    value: undefined,
+    confidence: 'low',
+    needsCheck: false,
+  };
+  const insExpMatch = text.match(
+    /(?:period\s*of\s*insurance[^\n]{0,40}\bto\b|insurance\s*(?:valid\s*(?:up\s*to|till)|expiry)|policy\s*(?:end|expiry)\s*date)\s*[:\-]?\s*([^\n]{6,25})/i
+  );
+  if (insExpMatch && insExpMatch[1]) {
+    const parsed = extractAllDates(insExpMatch[1]);
+    if (parsed.length > 0) {
+      insuranceExpiry = { value: parsed[0].iso, confidence: 'high', needsCheck: false };
+    }
+  } else if (/policy\s*no|motor\s*insurance|idv/i.test(text) && validUpto.value) {
+    insuranceExpiry = { ...validUpto };
+  }
+
+  // PUC Expiry
+  let pucExpiry: ExtractedField<string> = {
+    value: undefined,
+    confidence: 'low',
+    needsCheck: false,
+  };
+  const pucMatch = text.match(
+    /(?:puc\s*valid\s*(?:up\s*to|till)|emission\s*valid\s*(?:up\s*to|till))\s*[:\-]?\s*([^\n]{6,25})/i
+  );
+  if (pucMatch && pucMatch[1]) {
+    const parsed = extractAllDates(pucMatch[1]);
+    if (parsed.length > 0) {
+      pucExpiry = { value: parsed[0].iso, confidence: 'high', needsCheck: false };
+    }
+  }
+
+  // Registration / Fitness Expiry
+  let registrationExpiry: ExtractedField<string> = {
+    value: undefined,
+    confidence: 'low',
+    needsCheck: false,
+  };
+  if (/registration\s*certificate|certificate\s*of\s*registration|rc\s*book|registering\s*authority/i.test(text) && validUpto.value) {
+    registrationExpiry = { ...validUpto };
+  }
+
+  // Odometer Reading
+  let odometerReading: ExtractedField<number> = {
+    value: undefined,
+    confidence: 'low',
+    needsCheck: false,
+  };
+  const odoMatch = text.match(/(?:odometer|mileage|km\s*reading)\s*[:\-]?\s*([\d,]+)\s*(?:km|kms)?/i);
+  if (odoMatch && odoMatch[1]) {
+    const km = parseInt(odoMatch[1].replace(/,/g, ''), 10);
+    if (!isNaN(km) && km > 0) {
+      odometerReading = { value: km, confidence: 'medium', needsCheck: false };
     }
   }
 
@@ -950,6 +1025,12 @@ function extractVehicleFields(text: string): VehicleExtractedFields {
     ownerName,
     validUpto,
     rtoOrInsurer,
+    insuranceProvider,
+    insurancePolicyNumber,
+    insuranceExpiry,
+    pucExpiry,
+    registrationExpiry,
+    odometerReading,
   };
 }
 

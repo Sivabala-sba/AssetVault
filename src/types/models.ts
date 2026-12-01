@@ -69,6 +69,13 @@ export interface Reminder {
   notificationTime?: string; // e.g. '09:00' (Stage 3)
 }
 
+export interface OdometerReading {
+  id: string;
+  date: string; // ISO date string
+  readingKm: number;
+  notes?: string;
+}
+
 export type AssetCategory =
   | 'homeAppliance'
   | 'electronics'
@@ -100,6 +107,17 @@ export interface Asset {
   exclusions?: string;        // Items not covered (Stage 2)
   customerCareNumber?: string;
   claimInstructions?: string; // How to raise a claim (Stage 2)
+  // Vehicle-specific fields (Stage 9)
+  registrationNumber?: string;
+  chassisNumber?: string;
+  engineNumber?: string;
+  fuelType?: string;
+  insuranceProvider?: string;
+  insurancePolicyNumber?: string;
+  insuranceExpiry?: string;       // ISO date string
+  pucExpiry?: string;             // ISO date string
+  registrationExpiry?: string;    // ISO date string
+  odometerReadings?: OdometerReading[];
   notes?: string;
   photos: string[];          // file URIs
   documents: AssetDocument[];

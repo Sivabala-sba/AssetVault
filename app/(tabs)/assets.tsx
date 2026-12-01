@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useMemo } from 'react';
+import React, { useState, useCallback, useMemo, useEffect } from 'react';
 import {
   View,
   StyleSheet,
@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import { FAB, ActivityIndicator, Searchbar, Chip, Text } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter, useFocusEffect } from 'expo-router';
+import { useRouter, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../../src/hooks/useAppTheme';
@@ -35,14 +35,24 @@ export default function AssetsScreen() {
   const { t } = useTranslation();
   const theme = useAppTheme();
   const router = useRouter();
+  const params = useLocalSearchParams<{ filter?: string }>();
 
   const [assets, setAssets] = useState<Asset[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
-  // Search, Filter & Sort state (Stage 8)
+  // Search, Filter & Sort state (Stage 8 & 9)
   const [searchQuery, setSearchQuery] = useState('');
-  const [filters, setFilters] = useState<AssetFilterState>(DEFAULT_FILTER_STATE);
+  const [filters, setFilters] = useState<AssetFilterState>({
+    ...DEFAULT_FILTER_STATE,
+    assetGroup: params.filter === 'vehicle' ? 'vehicle' : 'all',
+  });
+
+  useEffect(() => {
+    if (params.filter === 'vehicle') {
+      setFilters((prev) => ({ ...prev, assetGroup: 'vehicle' }));
+    }
+  }, [params.filter]);
   const [sortBy, setSortBy] = useState<AssetSortOption>('recent');
   const [filterModalVisible, setFilterModalVisible] = useState(false);
 
@@ -204,6 +214,32 @@ export default function AssetsScreen() {
                   {t(`search.sortOptions.${sortBy}`)}
                 </Text>
               </TouchableOpacity>
+
+              {/* Vehicles Quick Filter (Stage 9) */}
+              <Chip
+                icon="car-outline"
+                selected={filters.assetGroup === 'vehicle'}
+                onPress={() =>
+                  setFilters((prev) => ({
+                    ...prev,
+                    assetGroup: prev.assetGroup === 'vehicle' ? 'all' : 'vehicle',
+                  }))
+                }
+                compact
+                style={[
+                  styles.quickTagChip,
+                  filters.assetGroup === 'vehicle' && {
+                    backgroundColor: theme.colors.primaryContainer,
+                  },
+                ]}
+                textStyle={
+                  filters.assetGroup === 'vehicle'
+                    ? { color: theme.colors.primary, fontWeight: '700' }
+                    : undefined
+                }
+              >
+                {t('vehicle.quickFilter')}
+              </Chip>
 
               {/* Quick Tags */}
               {ALL_ASSET_TAGS.map((tag) => {
