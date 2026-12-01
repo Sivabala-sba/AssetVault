@@ -703,5 +703,29 @@
     "deleteAllStrongDesc": "This will permanently erase every asset, document, reminder, maintenance log, warranty claim, and your App Lock PIN from this device. This cannot be undone.",
     "typeDeleteHint": "Type DELETE to confirm:",
     "deleteConfirmWord": "DELETE"
+  },
+  "onboarding": {
+    "skip": "Skip",
+    "next": "Next",
+    "getStarted": "Get Started",
+    "stepOf": "Step {{current}} of {{total}}",
+    "permissionNote": "Permissions like Camera and Notifications are only requested later when you actually need them.",
+    "step1Title": "Scan your document",
+    "step1Desc": "Snap a photo of your bill, warranty card, product label, or RC, or upload an existing PDF.",
+    "step2Title": "Confirm the extracted details",
+    "step2Desc": "On-device text recognition fills in dates, prices, model numbers, and warranty terms — you review and tap Save.",
+    "step3Title": "Get reminders automatically",
+    "step3Desc": "Never miss a warranty expiry, vehicle PUC/insurance renewal, or seasonal service with local alerts."
+  },
+  "preferences": {
+    "sectionLanguage": "Language",
+    "language": "App Language",
+    "english": "English",
+    "tamil": "தமிழ் (Tamil)",
+    "sectionNotificationDefaults": "Notification Defaults",
+    "defaultTime": "Default Notification Time",
+    "defaultOffsets": "Default Warranty Alert Offsets",
+    "replayOnboarding": "Replay Welcome Tour",
+    "replayOnboardingDesc": "View the 3-step introduction again."
   }
 }

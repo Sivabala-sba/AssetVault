@@ -16,6 +16,7 @@ import {
   DEFAULT_LOCK_CONFIG,
 } from '../src/services/security';
 import { AppLockScreen } from '../src/components/security/AppLockScreen';
+import { OnboardingModal } from '../src/components/onboarding/OnboardingModal';
 import '../src/i18n';
 
 // Keep splash screen up while we initialise
@@ -25,6 +26,10 @@ export default function RootLayout() {
   const router = useRouter();
   const systemColorScheme = useColorScheme();
   const themePreference = useSettingsStore((s) => s.themePreference);
+  const hasCompletedOnboarding = useSettingsStore((s) => s.hasCompletedOnboarding);
+  const hydrated = useSettingsStore((s) => s.hydrated);
+  const setHasCompletedOnboarding = useSettingsStore((s) => s.setHasCompletedOnboarding);
+  const hydrateSettings = useSettingsStore((s) => s.hydrateSettings);
   const [dbReady, setDbReady] = useState(false);
   const [dbError, setDbError] = useState<string | null>(null);
   const [lockConfig, setLockConfig] = useState<AppLockConfig>(DEFAULT_LOCK_CONFIG);
@@ -42,8 +47,14 @@ export default function RootLayout() {
       : LightTheme;
 
   useEffect(() => {
-    Promise.all([initDatabase(), initNotifications(), getLockConfig(), isPinSet()])
-      .then(([, , cfg, pinExists]) => {
+    Promise.all([
+      initDatabase(),
+      initNotifications(),
+      hydrateSettings(),
+      getLockConfig(),
+      isPinSet(),
+    ])
+      .then(([, , , cfg, pinExists]) => {
         setLockConfig(cfg);
         if (cfg.enabled && pinExists) {
           setIsLocked(true);
@@ -116,7 +127,11 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <PaperProvider theme={theme}>
-        <Stack screenOptions={{ headerShown: false }} />
+        <Stack screenOptions={{ headerShown: false, animation: 'slide_from_right' }} />
+        <OnboardingModal
+          visible={hydrated && !hasCompletedOnboarding && !isLocked}
+          onComplete={() => setHasCompletedOnboarding(true)}
+        />
         {isLocked && (
           <AppLockScreen
             mode="unlock"

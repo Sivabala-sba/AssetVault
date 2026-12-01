@@ -78,7 +78,7 @@ async function secureSet(key: string, value: string): Promise<void> {
   }
 }
 
-async function secureDelete(key: string): Promise<void> {
+export async function secureDelete(key: string): Promise<void> {
   memorySecureStore.delete(key);
   const store = getSecureStore();
   if (store) {
@@ -88,6 +88,14 @@ async function secureDelete(key: string): Promise<void> {
       // ignore
     }
   }
+}
+
+export async function getAppPreference(key: string): Promise<string | null> {
+  return secureGet(`pref_${key}`);
+}
+
+export async function setAppPreference(key: string, value: string): Promise<void> {
+  await secureSet(`pref_${key}`, value);
 }
 
 export function generateRandomHex(byteCount: number = 16): string {

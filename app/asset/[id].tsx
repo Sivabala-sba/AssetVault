@@ -9,6 +9,7 @@ import { useAppTheme } from '../../src/hooks/useAppTheme';
 import { Card } from '../../src/components/common/Card';
 import { AppButton } from '../../src/components/common/AppButton';
 import { StatusChip } from '../../src/components/common/StatusChip';
+import { LoadingSkeleton } from '../../src/components/common/LoadingSkeleton';
 import { assetRepository } from '../../src/db/assets';
 import { CATEGORY_MAP } from '../../src/constants/categories';
 import { formatIndianDate, formatINR, formatIndianPhone } from '../../src/logic/formatting';
@@ -363,9 +364,10 @@ export default function AssetDetailScreen() {
   if (loading) {
     return (
       <SafeAreaView
-        style={[styles.safe, styles.center, { backgroundColor: theme.colors.background }]}
+        style={[styles.safe, { backgroundColor: theme.colors.background }]}
+        edges={['top']}
       >
-        <ActivityIndicator size="large" color={theme.colors.primary} />
+        <LoadingSkeleton variant="detail" />
       </SafeAreaView>
     );
   }

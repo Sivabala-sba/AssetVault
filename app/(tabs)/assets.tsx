@@ -15,6 +15,7 @@ import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../../src/hooks/useAppTheme';
 import { SectionHeader } from '../../src/components/common/SectionHeader';
 import { EmptyState } from '../../src/components/common/EmptyState';
+import { LoadingSkeleton } from '../../src/components/common/LoadingSkeleton';
 import { AssetCard } from '../../src/components/asset/AssetCard';
 import { AssetFilterModal } from '../../src/components/asset/AssetFilterModal';
 import { assetRepository } from '../../src/db/assets';
@@ -130,9 +131,7 @@ export default function AssetsScreen() {
       />
 
       {loading ? (
-        <View style={styles.centerContainer}>
-          <ActivityIndicator size="large" color={theme.colors.primary} />
-        </View>
+        <LoadingSkeleton count={5} />
       ) : assets.length === 0 ? (
         <View style={styles.emptyContainer}>
           <EmptyState

@@ -49,7 +49,17 @@ type SnackState = { visible: boolean; message: string; isError?: boolean };
 export default function SettingsScreen() {
   const { t } = useTranslation();
   const theme = useAppTheme();
-  const { themePreference, setTheme } = useSettingsStore();
+  const {
+    themePreference,
+    setTheme,
+    language,
+    setLanguage,
+    defaultNotificationTime,
+    setDefaultNotificationTime,
+    defaultAlertOffsets,
+    setDefaultAlertOffsets,
+    setHasCompletedOnboarding,
+  } = useSettingsStore();
 
   const [loadingData, setLoadingData] = useState(false);
   const [clearingData, setClearingData] = useState(false);
@@ -529,6 +539,80 @@ export default function SettingsScreen() {
           </RadioButton.Group>
         </Card>
 
+        {/* ── Notification Defaults (Stage 12) ── */}
+        <SettingsGroupLabel label={t('preferences.sectionNotificationDefaults')} theme={theme} />
+
+        <Card style={styles.card} variant="outlined">
+          <View style={styles.timeoutBox}>
+            <Text style={[styles.rowTitle, { color: theme.colors.onSurface, marginBottom: Spacing.xs }]}>
+              {t('preferences.defaultTime')}
+            </Text>
+            <View style={styles.timeoutRow}>
+              {['08:00', '09:00', '10:00', '18:00'].map((tm) => (
+                <Chip
+                  key={tm}
+                  selected={defaultNotificationTime === tm}
+                  onPress={() => setDefaultNotificationTime(tm)}
+                  compact
+                >
+                  {tm}
+                </Chip>
+              ))}
+            </View>
+          </View>
+
+          <Divider style={styles.divider} />
+
+          <View style={styles.timeoutBox}>
+            <Text style={[styles.rowTitle, { color: theme.colors.onSurface, marginBottom: Spacing.xs }]}>
+              {t('preferences.defaultOffsets')}
+            </Text>
+            <View style={styles.timeoutRow}>
+              {[60, 30, 14, 7, 3, 1].map((days) => {
+                const active = defaultAlertOffsets.includes(days);
+                return (
+                  <Chip
+                    key={days}
+                    selected={active}
+                    onPress={() => {
+                      const next = active
+                        ? defaultAlertOffsets.filter((d) => d !== days)
+                        : [...defaultAlertOffsets, days].sort((a, b) => b - a);
+                      if (next.length > 0) setDefaultAlertOffsets(next);
+                    }}
+                    compact
+                  >
+                    {t('reminders.offsetDays', { count: days })}
+                  </Chip>
+                );
+              })}
+            </View>
+          </View>
+        </Card>
+
+        {/* ── Language (Stage 12) ── */}
+        <SettingsGroupLabel label={t('preferences.sectionLanguage')} theme={theme} />
+
+        <Card style={styles.card} variant="outlined">
+          <RadioButton.Group
+            onValueChange={(val) => setLanguage(val as 'en' | 'ta')}
+            value={language}
+          >
+            <RadioButton.Item
+              value="en"
+              label={t('preferences.english')}
+              style={styles.radioItem}
+              labelStyle={{ color: theme.colors.onSurface }}
+            />
+            <RadioButton.Item
+              value="ta"
+              label={t('preferences.tamil')}
+              style={styles.radioItem}
+              labelStyle={{ color: theme.colors.onSurface }}
+            />
+          </RadioButton.Group>
+        </Card>
+
         {/* ── About ── */}
         <SettingsGroupLabel label={t('settings.sectionAbout')} theme={theme} />
 
@@ -541,17 +625,26 @@ export default function SettingsScreen() {
           />
           <Divider style={styles.divider} />
           <SettingsRow
+            icon="hand-wave-outline"
+            title={t('preferences.replayOnboarding')}
+            subtitle={t('preferences.replayOnboardingDesc')}
+            theme={theme}
+          >
+            <AppButton
+              label={t('preferences.replayOnboarding')}
+              onPress={() => setHasCompletedOnboarding(false)}
+              variant="outline"
+              icon="play-circle-outline"
+            />
+          </SettingsRow>
+          <Divider style={styles.divider} />
+          <SettingsRow
             icon="information-outline"
             title={t('settings.appVersion')}
             subtitle={APP_CONFIG.version}
             theme={theme}
           />
         </Card>
-
-        {/* Coming soon note */}
-        <Text style={[styles.comingSoon, { color: theme.custom.textDisabled }]}>
-          Language, notifications, cloud backup, export — {t('settings.comingSoon')}
-        </Text>
       </ScrollView>
 
       <Snackbar

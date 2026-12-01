@@ -13,6 +13,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../../src/hooks/useAppTheme';
 import { EmptyState } from '../../src/components/common/EmptyState';
+import { LoadingSkeleton } from '../../src/components/common/LoadingSkeleton';
 import { SummaryCards } from '../../src/components/home/SummaryCards';
 import { OverdueCard } from '../../src/components/home/OverdueCard';
 import { ExpiringSoonCard } from '../../src/components/home/ExpiringSoonCard';
@@ -149,9 +150,7 @@ export default function HomeScreen() {
         </View>
 
         {loading ? (
-          <View style={styles.loadingContainer}>
-            <ActivityIndicator size="large" color={theme.colors.primary} />
-          </View>
+          <LoadingSkeleton count={4} />
         ) : dashboard.summary.totalAssets === 0 ? (
           /* Empty State for brand new user */
           <View style={styles.emptyContainer}>

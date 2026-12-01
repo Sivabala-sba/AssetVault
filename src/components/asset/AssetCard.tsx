@@ -46,7 +46,12 @@ export function AssetCard({
       elevated
       style={styles.card}
     >
-      <View style={styles.contentRow}>
+      <View
+        style={styles.contentRow}
+        accessible
+        accessibilityRole="button"
+        accessibilityLabel={`${asset.name}, ${categoryLabel}, ${relativeText}`}
+      >
         {/* Photo / Icon Placeholder */}
         <View
           style={[
