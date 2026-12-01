@@ -1,4 +1,5 @@
 import { getDb } from './client';
+import { encryptFieldAtRest, decryptFieldAtRest } from '../services/security';
 import type { Asset, AssetDocument, MaintenanceTask, ServiceHistoryEntry, Reminder, OdometerReading } from '../types/models';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -55,16 +56,18 @@ async function getDocumentsForAsset(assetId: string): Promise<AssetDocument[]> {
     'SELECT * FROM asset_documents WHERE assetId = ? ORDER BY addedAt ASC',
     [assetId]
   );
-  return rows.map((r) => ({
-    id:            r.id as string,
-    assetId:       (r.assetId as string) || assetId,
-    title:         r.title as string | undefined,
-    type:          r.type as AssetDocument['type'],
-    fileUri:       r.fileUri as string,
-    extractedText: r.extractedText as string | undefined,
-    mimeType:      r.mimeType as string | undefined,
-    addedAt:       r.addedAt as string,
-  }));
+  return Promise.all(
+    rows.map(async (r) => ({
+      id:            r.id as string,
+      assetId:       (r.assetId as string) || assetId,
+      title:         r.title as string | undefined,
+      type:          r.type as AssetDocument['type'],
+      fileUri:       r.fileUri as string,
+      extractedText: await decryptFieldAtRest(r.extractedText as string | undefined),
+      mimeType:      r.mimeType as string | undefined,
+      addedAt:       r.addedAt as string,
+    }))
+  );
 }
 
 // ─── Maintenance Tasks ────────────────────────────────────────────────────────
@@ -202,9 +205,10 @@ export const assetRepository = {
 
     // Insert related records
     for (const doc of asset.documents) {
+      const encText = await encryptFieldAtRest(doc.extractedText);
       await db.runAsync(
         'INSERT INTO asset_documents (id, assetId, title, type, fileUri, extractedText, mimeType, addedAt) VALUES (?,?,?,?,?,?,?,?)',
-        [doc.id, asset.id, doc.title ?? null, doc.type, doc.fileUri, doc.extractedText ?? null, doc.mimeType ?? null, doc.addedAt]
+        [doc.id, asset.id, doc.title ?? null, doc.type, doc.fileUri, encText ?? null, doc.mimeType ?? null, doc.addedAt]
       );
     }
     for (const task of asset.maintenanceTasks) {

@@ -1,14 +1,15 @@
 import { getDb } from './client';
+import { encryptFieldAtRest, decryptFieldAtRest } from '../services/security';
 import type { AssetDocument, DocumentType } from '../types/models';
 
-function rowToDocument(r: Record<string, unknown>): AssetDocument {
+async function rowToDocument(r: Record<string, unknown>): Promise<AssetDocument> {
   return {
     id: r.id as string,
     assetId: (r.assetId as string) || undefined,
     title: (r.title as string) || undefined,
     type: r.type as DocumentType,
     fileUri: r.fileUri as string,
-    extractedText: (r.extractedText as string) || undefined,
+    extractedText: await decryptFieldAtRest(r.extractedText as string | undefined),
     mimeType: (r.mimeType as string) || undefined,
     addedAt: r.addedAt as string,
   };
@@ -21,7 +22,7 @@ export const documentRepository = {
       'SELECT * FROM asset_documents WHERE assetId = ? ORDER BY addedAt ASC',
       [assetId]
     );
-    return rows.map(rowToDocument);
+    return Promise.all(rows.map(rowToDocument));
   },
 
   async getById(id: string): Promise<AssetDocument | null> {
@@ -30,11 +31,12 @@ export const documentRepository = {
       'SELECT * FROM asset_documents WHERE id = ?',
       [id]
     );
-    return row ? rowToDocument(row) : null;
+    return row ? await rowToDocument(row) : null;
   },
 
   async insert(doc: AssetDocument & { assetId: string }): Promise<void> {
     const db = getDb();
+    const encryptedText = await encryptFieldAtRest(doc.extractedText);
     await db.runAsync(
       `INSERT INTO asset_documents (id, assetId, title, type, fileUri, extractedText, mimeType, addedAt)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -44,7 +46,7 @@ export const documentRepository = {
         doc.title ?? null,
         doc.type,
         doc.fileUri,
-        doc.extractedText ?? null,
+        encryptedText ?? null,
         doc.mimeType ?? null,
         doc.addedAt || new Date().toISOString(),
       ]

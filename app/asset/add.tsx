@@ -14,6 +14,7 @@ import { ReviewExtractionView } from '../../src/components/document/ReviewExtrac
 import { assetRepository } from '../../src/db/assets';
 import { recognizeDocumentsText, OcrServiceError } from '../../src/services/ocr';
 import { extractDocumentFields, OcrExtractionResult } from '../../src/logic/ocrExtraction';
+import { maskSensitivePaymentDetails } from '../../src/logic/privacy';
 import { generateId } from '../../src/utils/id';
 import { Radius, Spacing, Typography } from '../../src/theme/tokens';
 import type { Asset, AssetDocument, DocumentType } from '../../src/types/models';
@@ -115,14 +116,16 @@ export default function AddAssetScreen() {
         newDocs.map((d) => ({ uri: d.fileUri, mimeType: d.mimeType }))
       );
 
-      // Persist full recognised text with the documents for later search
+      const maskedText = maskSensitivePaymentDetails(ocrResult.fullText);
+
+      // Persist full recognised text (with payment details masked) for later search
       const docsWithOcr = combinedDocs.map((doc) => ({
         ...doc,
-        extractedText: doc.extractedText || ocrResult.fullText,
+        extractedText: doc.extractedText || maskedText,
       }));
       setAttachedDocs(docsWithOcr);
 
-      const extracted = extractDocumentFields(ocrResult.fullText, hintType);
+      const extracted = extractDocumentFields(maskedText, hintType);
       setExtractionResult(extracted);
       setMode('review');
     } catch (err: any) {

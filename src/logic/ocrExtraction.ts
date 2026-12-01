@@ -1,4 +1,5 @@
 import type { AssetCategory, DocumentType } from '../types/models';
+import { maskSensitivePaymentDetails } from './privacy';
 
 export type OcrDocumentClass =
   | 'receiptInvoice'
@@ -1037,10 +1038,11 @@ function extractVehicleFields(text: string): VehicleExtractedFields {
 // ── Main Entry Point ─────────────────────────────────────────────────────────
 
 export function extractDocumentFields(
-  fullText: string,
+  rawText: string,
   hintDocType?: DocumentType,
   overrideClass?: OcrDocumentClass
 ): OcrExtractionResult {
+  const fullText = maskSensitivePaymentDetails(rawText);
   const classification = overrideClass
     ? {
         documentClass: overrideClass,

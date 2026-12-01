@@ -5,15 +5,19 @@ import {
   ScrollView,
   Alert,
   TouchableOpacity,
+  Linking,
+  Modal,
 } from 'react-native';
-import { Text, Divider, RadioButton, Snackbar } from 'react-native-paper';
+import { Text, Divider, RadioButton, Snackbar, Switch, Chip } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useFocusEffect } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import * as ImagePicker from 'expo-image-picker';
 import { useAppTheme } from '../../src/hooks/useAppTheme';
 import { useSettingsStore } from '../../src/store/settingsStore';
 import { AppButton } from '../../src/components/common/AppButton';
+import { AppTextField } from '../../src/components/common/AppTextField';
 import { SectionHeader } from '../../src/components/common/SectionHeader';
 import { Card } from '../../src/components/common/Card';
 import { Spacing, Typography, Radius } from '../../src/theme/tokens';
@@ -26,6 +30,18 @@ import {
   scheduleTestNotification,
   PermissionStatus,
 } from '../../src/services/notifications';
+import {
+  getLockConfig,
+  setLockConfig,
+  isPinSet,
+  disableAppLock,
+  isBiometricAvailable,
+  AppLockConfig,
+  DEFAULT_LOCK_CONFIG,
+  LockTimeoutSeconds,
+} from '../../src/services/security';
+import { exportAllDataAsZip, deleteAllUserData } from '../../src/services/dataExport';
+import { AppLockScreen } from '../../src/components/security/AppLockScreen';
 import { BatteryHelpModal } from '../../src/components/reminders/BatteryHelpModal';
 
 type SnackState = { visible: boolean; message: string; isError?: boolean };
@@ -39,17 +55,52 @@ export default function SettingsScreen() {
   const [clearingData, setClearingData] = useState(false);
   const [snack, setSnack] = useState<SnackState>({ visible: false, message: '' });
 
-  // Notifications State (Stage 3)
+  // Notifications & Permissions State (Stage 3 & 11)
   const [permStatus, setPermStatus] = useState<PermissionStatus>('undetermined');
+  const [cameraPerm, setCameraPerm] = useState<PermissionStatus>('undetermined');
+  const [storagePerm, setStoragePerm] = useState<PermissionStatus>('undetermined');
   const [batteryHelpVisible, setBatteryHelpVisible] = useState(false);
   const [schedulingTest, setSchedulingTest] = useState(false);
 
+  // Privacy & Security State (Stage 11)
+  const [lockConfig, setLockConfigState] = useState<AppLockConfig>(DEFAULT_LOCK_CONFIG);
+  const [pinExists, setPinExists] = useState(false);
+  const [bioAvailable, setBioAvailable] = useState(false);
+  const [pinSetupVisible, setPinSetupVisible] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [deleteModalVisible, setDeleteModalVisible] = useState(false);
+  const [deleteConfirmText, setDeleteConfirmText] = useState('');
+
   const refreshPermission = useCallback(async () => {
     try {
-      const status = await getNotificationPermissionStatus();
-      setPermStatus(status);
+      const [notifStatus, camRes, medRes, cfg, hasPin, bio] = await Promise.all([
+        getNotificationPermissionStatus(),
+        ImagePicker.getCameraPermissionsAsync().catch(() => ({ status: 'undetermined' })),
+        ImagePicker.getMediaLibraryPermissionsAsync().catch(() => ({ status: 'undetermined' })),
+        getLockConfig(),
+        isPinSet(),
+        isBiometricAvailable(),
+      ]);
+      setPermStatus(notifStatus);
+      setCameraPerm(
+        camRes.status === 'granted'
+          ? 'granted'
+          : camRes.status === 'denied'
+          ? 'denied'
+          : 'undetermined'
+      );
+      setStoragePerm(
+        medRes.status === 'granted'
+          ? 'granted'
+          : medRes.status === 'denied'
+          ? 'denied'
+          : 'undetermined'
+      );
+      setLockConfigState(cfg);
+      setPinExists(hasPin);
+      setBioAvailable(bio.hasHardware && bio.isEnrolled);
     } catch (e) {
-      console.warn('Error checking notification permission:', e);
+      console.warn('Error checking permissions/security:', e);
     }
   }, []);
 
@@ -106,32 +157,47 @@ export default function SettingsScreen() {
     }
   };
 
-  // ── Clear All Data ─────────────────────────────────────────────────────────
-  const handleClearData = () => {
-    Alert.alert(
-      t('settings.clearConfirmTitle'),
-      t('settings.clearConfirmMessage'),
-      [
-        { text: t('common.cancel'), style: 'cancel' },
-        {
-          text: t('settings.clearConfirmAction'),
-          style: 'destructive',
-          onPress: async () => {
-            setClearingData(true);
-            try {
-              await assetRepository.deleteAll();
-              showSnack(t('settings.dataCleared'));
-            } catch (e) {
-              console.error('Clear data failed:', e);
-              showSnack(t('errors.deleteFailed'), true);
-            } finally {
-              setClearingData(false);
-            }
-          },
-        },
-      ]
-    );
+  // ── Export & Delete All Data (Stage 11) ────────────────────────────────────
+  const handleExportZip = async () => {
+    setExporting(true);
+    try {
+      await exportAllDataAsZip();
+      showSnack(t('privacy.exportSuccess'));
+    } catch (e) {
+      console.error('Export zip failed:', e);
+      showSnack(t('errors.unknown'), true);
+    } finally {
+      setExporting(false);
+    }
   };
+
+  const handleClearData = () => {
+    setDeleteConfirmText('');
+    setDeleteModalVisible(true);
+  };
+
+  const handleConfirmStrongDelete = async () => {
+    if (deleteConfirmText.trim().toUpperCase() !== 'DELETE') return;
+    setClearingData(true);
+    try {
+      await deleteAllUserData();
+      setDeleteModalVisible(false);
+      await refreshPermission();
+      showSnack(t('settings.dataCleared'));
+    } catch (e) {
+      console.error('Clear data failed:', e);
+      showSnack(t('errors.deleteFailed'), true);
+    } finally {
+      setClearingData(false);
+    }
+  };
+
+  const formatPermLabel = (st: PermissionStatus) =>
+    st === 'granted'
+      ? t('privacy.permGranted')
+      : st === 'denied'
+      ? t('privacy.permDenied')
+      : t('privacy.permUndetermined');
 
   // ── Render ─────────────────────────────────────────────────────────────────
   return (
@@ -145,10 +211,171 @@ export default function SettingsScreen() {
         contentContainerStyle={styles.scroll}
         showsVerticalScrollIndicator={false}
       >
+        {/* ── App Lock & Security (Stage 11) ── */}
+        <SettingsGroupLabel label={t('privacy.sectionSecurity')} theme={theme} />
+
+        <Card style={styles.card} variant="outlined">
+          <SettingsRow
+            icon="shield-lock-outline"
+            title={t('privacy.appLock')}
+            subtitle={t('privacy.appLockDesc')}
+            theme={theme}
+          >
+            <View style={{ flexDirection: 'row', gap: Spacing.xs }}>
+              {pinExists && lockConfig.enabled ? (
+                <>
+                  <AppButton
+                    label={t('privacy.changePin')}
+                    onPress={() => setPinSetupVisible(true)}
+                    variant="outline"
+                    style={{ flex: 1 }}
+                  />
+                  <AppButton
+                    label={t('privacy.disableLock')}
+                    onPress={async () => {
+                      await disableAppLock();
+                      await refreshPermission();
+                      showSnack(t('privacy.pinDisabled'));
+                    }}
+                    variant="danger"
+                    style={{ flex: 1 }}
+                  />
+                </>
+              ) : (
+                <AppButton
+                  label={t('privacy.enablePin')}
+                  onPress={() => setPinSetupVisible(true)}
+                  variant="primary"
+                  icon="lock-plus-outline"
+                />
+              )}
+            </View>
+          </SettingsRow>
+
+          {pinExists && lockConfig.enabled && (
+            <>
+              <Divider style={styles.divider} />
+              <View style={styles.switchRow}>
+                <View style={{ flex: 1, marginRight: Spacing.sm }}>
+                  <Text style={[styles.rowTitle, { color: theme.colors.onSurface }]}>
+                    {t('privacy.biometricUnlock')}
+                  </Text>
+                  {!bioAvailable && (
+                    <Text style={[styles.rowSubtitle, { color: theme.custom.textSecondary }]}>
+                      {t('privacy.biometricUnavailable')}
+                    </Text>
+                  )}
+                </View>
+                <Switch
+                  value={lockConfig.biometricEnabled && bioAvailable}
+                  disabled={!bioAvailable}
+                  onValueChange={async (val) => {
+                    const next = await setLockConfig({ biometricEnabled: val });
+                    setLockConfigState(next);
+                  }}
+                  color={theme.colors.primary}
+                />
+              </View>
+
+              <Divider style={styles.divider} />
+              <View style={styles.timeoutBox}>
+                <Text style={[styles.rowTitle, { color: theme.colors.onSurface, marginBottom: Spacing.xs }]}>
+                  {t('privacy.lockTimeout')}
+                </Text>
+                <View style={styles.timeoutRow}>
+                  {(
+                    [
+                      { sec: 0, label: t('privacy.timeoutImmediate') },
+                      { sec: 60, label: t('privacy.timeout1Min') },
+                      { sec: 300, label: t('privacy.timeout5Min') },
+                    ] as { sec: LockTimeoutSeconds; label: string }[]
+                  ).map((opt) => (
+                    <Chip
+                      key={opt.sec}
+                      selected={lockConfig.timeoutSeconds === opt.sec}
+                      onPress={async () => {
+                        const next = await setLockConfig({ timeoutSeconds: opt.sec });
+                        setLockConfigState(next);
+                      }}
+                      compact
+                    >
+                      {opt.label}
+                    </Chip>
+                  ))}
+                </View>
+              </View>
+            </>
+          )}
+        </Card>
+
+        {/* ── Device Permissions (Stage 11) ── */}
+        <SettingsGroupLabel label={t('privacy.sectionPermissions')} theme={theme} />
+
+        <Card style={styles.card} variant="outlined">
+          <SettingsRow
+            icon="camera-outline"
+            title={t('privacy.cameraPerm')}
+            subtitle={formatPermLabel(cameraPerm)}
+            theme={theme}
+          />
+          <Divider style={styles.divider} />
+          <SettingsRow
+            icon="folder-image"
+            title={t('privacy.storagePerm')}
+            subtitle={formatPermLabel(storagePerm)}
+            theme={theme}
+          />
+          <Divider style={styles.divider} />
+          <SettingsRow
+            icon="bell-outline"
+            title={t('privacy.notificationsPerm')}
+            subtitle={formatPermLabel(permStatus)}
+            theme={theme}
+          >
+            <AppButton
+              label={t('privacy.openSystemSettings')}
+              onPress={() => Linking.openSettings()}
+              variant="outline"
+              icon="cog-outline"
+            />
+          </SettingsRow>
+        </Card>
+
+        {/* ── Where Your Data Lives (Stage 11) ── */}
+        <SettingsGroupLabel label={t('privacy.sectionPrivacyInfo')} theme={theme} />
+
+        <Card style={styles.card} variant="outlined">
+          <SettingsRow
+            icon="shield-check-outline"
+            title={t('privacy.privacyExplainTitle')}
+            subtitle={t('privacy.privacyExplainBody')}
+            theme={theme}
+          />
+        </Card>
+
         {/* ── Data & Storage ── */}
         <SettingsGroupLabel label={t('settings.sectionData')} theme={theme} />
 
         <Card style={styles.card} variant="outlined">
+          {/* Export My Data (.zip) */}
+          <SettingsRow
+            icon="folder-zip-outline"
+            title={t('privacy.exportZip')}
+            subtitle={t('privacy.exportZipDesc')}
+            theme={theme}
+          >
+            <AppButton
+              label={t('privacy.exportZip')}
+              onPress={handleExportZip}
+              variant="primary"
+              loading={exporting}
+              disabled={exporting || clearingData}
+              icon="export-variant"
+            />
+          </SettingsRow>
+
+          <Divider style={styles.divider} />
+
           {/* Load Sample Data */}
           <SettingsRow
             icon="database-import-outline"
@@ -340,6 +567,65 @@ export default function SettingsScreen() {
         visible={batteryHelpVisible}
         onClose={() => setBatteryHelpVisible(false)}
       />
+
+      {/* Strong Confirmation Modal for Delete All Data (Stage 11) */}
+      <Modal
+        visible={deleteModalVisible}
+        animationType="fade"
+        transparent
+        onRequestClose={() => setDeleteModalVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={[styles.deleteModal, { backgroundColor: theme.colors.surface }]}>
+            <Text style={[styles.deleteTitle, { color: theme.colors.error }]}>
+              {t('privacy.deleteAllStrongTitle')}
+            </Text>
+            <Text style={[styles.deleteDesc, { color: theme.colors.onSurface }]}>
+              {t('privacy.deleteAllStrongDesc')}
+            </Text>
+            <Text style={[styles.typeHint, { color: theme.custom.textSecondary }]}>
+              {t('privacy.typeDeleteHint')}
+            </Text>
+            <AppTextField
+              label={t('privacy.deleteConfirmWord')}
+              value={deleteConfirmText}
+              onChangeText={setDeleteConfirmText}
+              autoCapitalize="characters"
+            />
+            <View style={styles.deleteBtnRow}>
+              <AppButton
+                label={t('common.cancel')}
+                variant="outline"
+                onPress={() => setDeleteModalVisible(false)}
+                style={{ flex: 1 }}
+              />
+              <AppButton
+                label={t('settings.clearConfirmAction')}
+                variant="danger"
+                loading={clearingData}
+                disabled={deleteConfirmText.trim().toUpperCase() !== 'DELETE' || clearingData}
+                onPress={handleConfirmStrongDelete}
+                style={{ flex: 1 }}
+              />
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* PIN Setup Modal (Stage 11) */}
+      {pinSetupVisible && (
+        <Modal visible animationType="slide" onRequestClose={() => setPinSetupVisible(false)}>
+          <AppLockScreen
+            mode="setup"
+            onPinSetupComplete={async () => {
+              setPinSetupVisible(false);
+              await refreshPermission();
+              showSnack(t('privacy.pinEnabled'));
+            }}
+            onCancelSetup={() => setPinSetupVisible(false)}
+          />
+        </Modal>
+      )}
     </SafeAreaView>
   );
 }
@@ -460,5 +746,50 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: Spacing.sm,
     marginTop: Spacing.xs,
+  },
+  switchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: Spacing.md,
+  },
+  timeoutBox: {
+    padding: Spacing.md,
+  },
+  timeoutRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.xs,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: Spacing.lg,
+  },
+  deleteModal: {
+    width: '100%',
+    maxWidth: 400,
+    borderRadius: Radius.lg,
+    padding: Spacing.lg,
+    gap: Spacing.sm,
+  },
+  deleteTitle: {
+    ...Typography.titleMedium,
+    fontWeight: '700',
+  },
+  deleteDesc: {
+    ...Typography.bodySmall,
+  },
+  typeHint: {
+    ...Typography.labelMedium,
+    fontWeight: '600',
+    marginTop: Spacing.xs,
+  },
+  deleteBtnRow: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+    marginTop: Spacing.sm,
   },
 });
