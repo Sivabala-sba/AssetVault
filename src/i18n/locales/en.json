@@ -612,5 +612,47 @@
     "expiringInDays": "In {{days}}d",
     "valid": "Valid",
     "notSet": "Not set"
+  },
+  "claim": {
+    "startClaim": "Start Warranty Claim",
+    "title": "Warranty Claim Mode",
+    "expiredWarningTitle": "Warranty Expired",
+    "expiredWarningDesc": "This product's warranty has expired. You can still prepare and submit a claim packet for goodwill, extended coverage, or paid service.",
+    "checklistHeader": "Claim Readiness Checklist",
+    "missingItemsHeader": "Missing / Recommended Items",
+    "missingFlags": {
+      "invoiceMissing": "Invoice / purchase bill not attached",
+      "warrantyCardMissing": "Warranty card not attached",
+      "serialNumberMissing": "Serial number not recorded",
+      "purchaseDateMissing": "Purchase date not recorded",
+      "customerCareMissing": "Manufacturer customer-care number missing"
+    },
+    "allItemsReady": "All key warranty details and documents are attached!",
+    "issueHeader": "Problem & Evidence",
+    "issueLabel": "Issue Description",
+    "issuePlaceholder": "Describe what went wrong, error codes, or symptoms...",
+    "issueError": "Please describe the issue before generating a claim packet.",
+    "problemMedia": "Photos / Videos of the Problem",
+    "addMedia": "Add Photo / Video",
+    "takePhoto": "Take Photo",
+    "chooseMedia": "Choose Photo / Video",
+    "claimStatus": "Claim Status",
+    "statuses": {
+      "draft": "Draft",
+      "submitted": "Submitted",
+      "resolved": "Resolved"
+    },
+    "claimNotes": "Claim Notes / Reference No.",
+    "claimNotesPlaceholder": "e.g. Ticket #LG-88921, spoken to support",
+    "generatePdf": "Generate PDF Claim Packet",
+    "packetReady": "PDF Claim Packet Ready",
+    "openPacket": "Open / Download PDF",
+    "sharePacket": "Share Claim Packet",
+    "saveClaim": "Save Claim to History",
+    "savedNotice": "Warranty claim saved to asset history.",
+    "historyHeader": "Warranty Claims History",
+    "noClaims": "No warranty claims filed yet.",
+    "deleteClaimTitle": "Delete Warranty Claim",
+    "deleteClaimMessage": "Are you sure you want to delete this warranty claim record?"
   }
 }

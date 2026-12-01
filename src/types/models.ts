@@ -76,6 +76,20 @@ export interface OdometerReading {
   notes?: string;
 }
 
+export type WarrantyClaimStatus = 'draft' | 'submitted' | 'resolved';
+
+export interface WarrantyClaim {
+  id: string;
+  assetId: string;
+  status: WarrantyClaimStatus;
+  issueDescription: string;
+  mediaUris: string[];
+  packetUri?: string;
+  notes?: string;
+  createdAt: string; // ISO date string
+  updatedAt: string; // ISO date string
+}
+
 export type AssetCategory =
   | 'homeAppliance'
   | 'electronics'

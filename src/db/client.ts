@@ -36,12 +36,14 @@ class InMemoryDatabase implements DatabaseClient {
   private maintenance = new Map<string, Record<string, unknown>>();
   private serviceHistory = new Map<string, Record<string, unknown>>();
   private reminders = new Map<string, Record<string, unknown>>();
+  private claims = new Map<string, Record<string, unknown>>();
   private schemaVersions = new Map<string, Record<string, unknown>>([
     ['1', { version: 1, appliedAt: new Date().toISOString() }],
   ]);
 
   async execAsync(sql: string): Promise<void> {
     if (sql.includes('DELETE FROM assets') || sql.includes('DELETE FROM reminders')) {
+      this.claims.clear();
       this.reminders.clear();
       this.serviceHistory.clear();
       this.maintenance.clear();
@@ -246,6 +248,43 @@ class InMemoryDatabase implements DatabaseClient {
       return { changes: 1 };
     }
 
+    // INSERT INTO warranty_claims
+    if (cleanSql.startsWith('INSERT INTO WARRANTY_CLAIMS')) {
+      const colMatch = sql.match(/INSERT INTO warranty_claims\s*\(([^)]+)\)/i);
+      if (colMatch) {
+        const cols = colMatch[1].split(',').map((c) => c.trim());
+        const row: Record<string, unknown> = {};
+        cols.forEach((col, idx) => {
+          row[col] = params[idx];
+        });
+        if (row.id) this.claims.set(row.id as string, row);
+      }
+      return { changes: 1 };
+    }
+
+    // UPDATE warranty_claims
+    if (cleanSql.startsWith('UPDATE WARRANTY_CLAIMS')) {
+      const id = params[params.length - 1] as string;
+      const existing = this.claims.get(id) || {};
+      const setMatch = sql.match(/SET\s+([\s\S]+?)\s+WHERE id\s*=\s*\?/i);
+      if (setMatch) {
+        const assignPairs = setMatch[1].split(',').map((p) => p.trim());
+        assignPairs.forEach((pair, idx) => {
+          const colName = pair.split('=')[0].trim();
+          existing[colName] = params[idx];
+        });
+        this.claims.set(id, { ...existing, id });
+      }
+      return { changes: 1 };
+    }
+
+    // DELETE FROM warranty_claims WHERE id = ?
+    if (cleanSql.startsWith('DELETE FROM WARRANTY_CLAIMS WHERE ID')) {
+      const id = params[0] as string;
+      this.claims.delete(id);
+      return { changes: 1 };
+    }
+
     // INSERT INTO schema_versions
     if (cleanSql.startsWith('INSERT INTO SCHEMA_VERSIONS')) {
       const ver = params[0] as number;
@@ -300,6 +339,21 @@ class InMemoryDatabase implements DatabaseClient {
       return rows as unknown as T[];
     }
 
+    // SELECT * FROM warranty_claims
+    if (cleanSql.startsWith('SELECT * FROM WARRANTY_CLAIMS')) {
+      let rows = Array.from(this.claims.values());
+      if (cleanSql.includes('WHERE ASSETID')) {
+        const assetId = params[0] as string;
+        rows = rows.filter((r) => r.assetId === assetId);
+      }
+      rows.sort((a, b) => {
+        const d1 = new Date((b.createdAt as string) || 0).getTime();
+        const d2 = new Date((a.createdAt as string) || 0).getTime();
+        return d1 - d2;
+      });
+      return rows as unknown as T[];
+    }
+
     // SELECT * FROM reminders
     if (cleanSql.startsWith('SELECT * FROM REMINDERS')) {
       let rows = Array.from(this.reminders.values());
@@ -350,6 +404,13 @@ class InMemoryDatabase implements DatabaseClient {
     if (cleanSql.startsWith('SELECT * FROM REMINDERS WHERE ID')) {
       const id = params[0] as string;
       const row = this.reminders.get(id);
+      return (row ? { ...row } : null) as unknown as T;
+    }
+
+    // SELECT * FROM warranty_claims WHERE id = ?
+    if (cleanSql.startsWith('SELECT * FROM WARRANTY_CLAIMS WHERE ID')) {
+      const id = params[0] as string;
+      const row = this.claims.get(id);
       return (row ? { ...row } : null) as unknown as T;
     }
 

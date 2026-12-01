@@ -30,14 +30,15 @@ import {
 } from '../../src/services/notifications';
 import { Radius, Spacing, Typography } from '../../src/theme/tokens';
 import { documentRepository } from '../../src/db/documents';
-import { deleteFileFromPrivateStorage } from '../../src/services/documents';
+import { warrantyClaimRepository } from '../../src/db/claims';
+import { deleteFileFromPrivateStorage, shareDocument, openDocument } from '../../src/services/documents';
 import { DocumentPickerModal } from '../../src/components/document/DocumentPickerModal';
 import { DocumentViewerModal } from '../../src/components/document/DocumentViewerModal';
 import { EditDocumentModal } from '../../src/components/document/EditDocumentModal';
 import { DocumentCard } from '../../src/components/document/DocumentCard';
 import { MaintenanceSection } from '../../src/components/maintenance/MaintenanceSection';
 import { VehicleSection } from '../../src/components/vehicle/VehicleSection';
-import type { Asset, Reminder, AssetDocument, DocumentType } from '../../src/types/models';
+import type { Asset, Reminder, AssetDocument, DocumentType, WarrantyClaim } from '../../src/types/models';
 
 export default function AssetDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -46,6 +47,7 @@ export default function AssetDetailScreen() {
   const router = useRouter();
 
   const [asset, setAsset] = useState<Asset | null>(null);
+  const [claims, setClaims] = useState<WarrantyClaim[]>([]);
   const [loading, setLoading] = useState(true);
 
   // Reminders & Modals state
@@ -66,8 +68,12 @@ export default function AssetDetailScreen() {
   const fetchAsset = useCallback(async () => {
     if (!id) return;
     try {
-      const data = await assetRepository.getById(id);
+      const [data, claimList] = await Promise.all([
+        assetRepository.getById(id),
+        warrantyClaimRepository.getForAsset(id),
+      ]);
       setAsset(data);
+      setClaims(claimList);
     } catch (e) {
       console.error('Failed to fetch asset:', e);
     } finally {
@@ -703,6 +709,129 @@ export default function AssetDetailScreen() {
                 </View>
               )}
             </Card>
+          </View>
+        )}
+
+        {/* Start Warranty Claim Button & Claim History (Stage 10) */}
+        <AppButton
+          label={t('claim.startClaim')}
+          variant="outline"
+          icon="shield-alert-outline"
+          onPress={() =>
+            router.push({ pathname: '/asset/claim', params: { assetId: asset.id } } as any)
+          }
+          fullWidth
+          style={{ marginTop: Spacing.xs, marginBottom: Spacing.md }}
+        />
+
+        {claims.length > 0 && (
+          <View style={{ marginBottom: Spacing.md }}>
+            <Text style={[styles.sectionTitle, { color: theme.colors.primary }]}>
+              {t('claim.historyHeader')}
+            </Text>
+            {claims.map((clm) => (
+              <Card
+                key={clm.id}
+                variant="outlined"
+                onPress={() =>
+                  router.push({
+                    pathname: '/asset/claim',
+                    params: { assetId: asset.id, claimId: clm.id },
+                  } as any)
+                }
+                style={{ padding: Spacing.md, marginBottom: Spacing.sm }}
+              >
+                <View style={styles.sectionHeaderRow}>
+                  <Text style={{ fontWeight: '700', color: theme.colors.onSurface }}>
+                    {formatIndianDate(clm.createdAt.split('T')[0])}
+                  </Text>
+                  <View
+                    style={{
+                      paddingHorizontal: 8,
+                      paddingVertical: 2,
+                      borderRadius: Radius.sm,
+                      backgroundColor:
+                        clm.status === 'resolved'
+                          ? '#D1FAE5'
+                          : clm.status === 'submitted'
+                          ? theme.colors.primaryContainer
+                          : theme.custom.surfaceVariant,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 11,
+                        fontWeight: '700',
+                        color:
+                          clm.status === 'resolved'
+                            ? theme.custom.statusActive
+                            : clm.status === 'submitted'
+                            ? theme.colors.primary
+                            : theme.custom.textSecondary,
+                      }}
+                    >
+                      {t(`claim.statuses.${clm.status}`)}
+                    </Text>
+                  </View>
+                </View>
+                <Text
+                  style={{ color: theme.colors.onSurface, marginBottom: 4 }}
+                  numberOfLines={2}
+                >
+                  {clm.issueDescription}
+                </Text>
+                {clm.notes ? (
+                  <Text
+                    style={{ color: theme.custom.textSecondary, fontSize: 12, marginBottom: 6 }}
+                    numberOfLines={1}
+                  >
+                    {clm.notes}
+                  </Text>
+                ) : null}
+                <View style={{ flexDirection: 'row', gap: Spacing.sm, marginTop: 4 }}>
+                  {clm.packetUri && (
+                    <>
+                      <TouchableOpacity
+                        onPress={() => openDocument(clm.packetUri!, `${asset.name} Claim Packet`)}
+                        style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}
+                      >
+                        <MaterialCommunityIcons name="file-pdf-box" size={16} color={theme.colors.primary} />
+                        <Text style={{ color: theme.colors.primary, fontSize: 12, fontWeight: '600' }}>
+                          {t('claim.openPacket')}
+                        </Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        onPress={() => shareDocument(clm.packetUri!, `${asset.name} Claim Packet`)}
+                        style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}
+                      >
+                        <MaterialCommunityIcons name="share-variant-outline" size={16} color={theme.colors.primary} />
+                        <Text style={{ color: theme.colors.primary, fontSize: 12, fontWeight: '600' }}>
+                          {t('documents.share')}
+                        </Text>
+                      </TouchableOpacity>
+                    </>
+                  )}
+                  <TouchableOpacity
+                    onPress={() => {
+                      Alert.alert(t('claim.deleteClaimTitle'), t('claim.deleteClaimMessage'), [
+                        { text: t('common.cancel'), style: 'cancel' },
+                        {
+                          text: t('common.delete'),
+                          style: 'destructive',
+                          onPress: async () => {
+                            await warrantyClaimRepository.delete(clm.id);
+                            await fetchAsset();
+                          },
+                        },
+                      ]);
+                    }}
+                    style={{ marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: 4 }}
+                  >
+                    <MaterialCommunityIcons name="trash-can-outline" size={16} color={theme.colors.error} />
+                  </TouchableOpacity>
+                </View>
+              </Card>
+            ))}
           </View>
         )}
 

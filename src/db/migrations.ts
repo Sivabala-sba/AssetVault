@@ -97,6 +97,18 @@ export async function initDatabase(): Promise<void> {
       snoozedUntil     TEXT,
       notificationTime TEXT DEFAULT '09:00'
     );
+
+    CREATE TABLE IF NOT EXISTS warranty_claims (
+      id               TEXT PRIMARY KEY NOT NULL,
+      assetId          TEXT NOT NULL REFERENCES assets(id) ON DELETE CASCADE,
+      status           TEXT NOT NULL DEFAULT 'draft',
+      issueDescription TEXT NOT NULL,
+      mediaUris        TEXT NOT NULL DEFAULT '[]',
+      packetUri        TEXT,
+      notes            TEXT,
+      createdAt        TEXT NOT NULL,
+      updatedAt        TEXT NOT NULL
+    );
   `);
 
   // Safe additive column migrations for existing databases
