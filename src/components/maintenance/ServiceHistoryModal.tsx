@@ -19,7 +19,7 @@ import { DatePickerField } from '../common/DatePickerField';
 import { SimpleDatePickerModal } from '../common/SimpleDatePickerModal';
 import { AppButton } from '../common/AppButton';
 import { DocumentPickerModal } from '../document/DocumentPickerModal';
-import { pickImagesFromGallery } from '../../services/documents';
+import { pickImagesFromGallery, resolveDocumentUri } from '../../services/documents';
 import { generateId } from '../../utils/id';
 import { Radius, Spacing, Typography } from '../../theme/tokens';
 import type {
@@ -313,7 +313,7 @@ export function ServiceHistoryModal({
                 <ScrollView horizontal showsHorizontalScrollIndicator={false}>
                   {beforePhotos.map((uri, idx) => (
                     <View key={idx} style={styles.thumbWrap}>
-                      <Image source={{ uri }} style={styles.thumb} />
+                      <Image source={{ uri: resolveDocumentUri(uri) }} style={styles.thumb} />
                       <TouchableOpacity
                         style={styles.removeThumb}
                         onPress={() =>
@@ -344,7 +344,7 @@ export function ServiceHistoryModal({
                 <ScrollView horizontal showsHorizontalScrollIndicator={false}>
                   {afterPhotos.map((uri, idx) => (
                     <View key={idx} style={styles.thumbWrap}>
-                      <Image source={{ uri }} style={styles.thumb} />
+                      <Image source={{ uri: resolveDocumentUri(uri) }} style={styles.thumb} />
                       <TouchableOpacity
                         style={styles.removeThumb}
                         onPress={() =>

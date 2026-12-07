@@ -4,7 +4,12 @@ import {
   ClaimChecklistData,
   EmbeddedImageItem,
 } from '../logic/warrantyClaim';
-import { saveFileToPrivateStorage, getDocumentsDirectory, ensureDocumentsDirectory } from './documents';
+import {
+  saveFileToPrivateStorage,
+  getDocumentsDirectory,
+  ensureDocumentsDirectory,
+  resolveDocumentUri,
+} from './documents';
 import { generateId } from '../utils/id';
 import type { Asset } from '../types/models';
 
@@ -18,11 +23,12 @@ function getExpoPrint(): any {
 
 async function readImageAsDataUri(uri: string): Promise<string | null> {
   try {
-    const base64 = await FileSystem.readAsStringAsync(uri, {
+    const resolved = resolveDocumentUri(uri);
+    const base64 = await FileSystem.readAsStringAsync(resolved, {
       encoding: FileSystem.EncodingType.Base64,
     });
     if (!base64) return null;
-    const lower = uri.toLowerCase();
+    const lower = resolved.toLowerCase();
     const mime = lower.endsWith('.png') ? 'image/png' : 'image/jpeg';
     return `data:${mime};base64,${base64}`;
   } catch {

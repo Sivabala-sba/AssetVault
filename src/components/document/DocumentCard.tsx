@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../../hooks/useAppTheme';
 import { Card } from '../common/Card';
 import { formatIndianDate } from '../../logic/formatting';
+import { resolveDocumentUri } from '../../services/documents';
 import { Spacing, Typography, Radius } from '../../theme/tokens';
 import type { AssetDocument } from '../../types/models';
 
@@ -49,7 +50,7 @@ export function DocumentCard({
             <MaterialCommunityIcons name="file-pdf-box" size={32} color="#EF5350" />
           ) : (
             <Image
-              source={{ uri: document.fileUri }}
+              source={{ uri: resolveDocumentUri(document.fileUri) }}
               style={styles.thumbnailImage}
               resizeMode="cover"
             />

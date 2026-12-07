@@ -21,6 +21,7 @@ import { DocumentViewerModal } from './DocumentViewerModal';
 import { CATEGORIES } from '../../constants/categories';
 import { calculateWarrantyEndDate } from '../../logic/warranty';
 import { formatIndianDate } from '../../logic/formatting';
+import { resolveDocumentUri } from '../../services/documents';
 import { format } from 'date-fns';
 import { generateId } from '../../utils/id';
 import {
@@ -331,7 +332,11 @@ export function ReviewExtractionView({
                   activeOpacity={0.8}
                   style={styles.thumbWrap}
                 >
-                  <Image source={{ uri: doc.fileUri }} style={styles.thumbImage} resizeMode="cover" />
+                  <Image
+                    source={{ uri: resolveDocumentUri(doc.fileUri) }}
+                    style={styles.thumbImage}
+                    resizeMode="cover"
+                  />
                   <View style={styles.zoomBadge}>
                     <MaterialCommunityIcons name="magnify-plus-outline" size={14} color="#ffffff" />
                   </View>

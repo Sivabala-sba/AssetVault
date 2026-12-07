@@ -31,6 +31,7 @@ import {
   requestGalleryAccess,
   shareDocument,
   openDocument,
+  resolveDocumentUri,
 } from '../../src/services/documents';
 import { formatIndianDate, formatINR, formatIndianPhone } from '../../src/logic/formatting';
 import { generateId } from '../../src/utils/id';
@@ -442,7 +443,7 @@ export default function WarrantyClaimScreen() {
                       />
                     </View>
                   ) : (
-                    <Image source={{ uri }} style={styles.thumb} />
+                    <Image source={{ uri: resolveDocumentUri(uri) }} style={styles.thumb} />
                   )}
                   <TouchableOpacity
                     style={styles.removeThumb}

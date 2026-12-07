@@ -17,7 +17,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../../hooks/useAppTheme';
 import { AppButton } from '../common/AppButton';
-import { shareDocument, openDocument } from '../../services/documents';
+import { shareDocument, openDocument, resolveDocumentUri } from '../../services/documents';
 import { Spacing, Typography, Radius } from '../../theme/tokens';
 import type { AssetDocument } from '../../types/models';
 
@@ -407,7 +407,7 @@ export function DocumentViewerModal({
               </View>
             </View>
           ) : (
-            <ZoomableImage uri={currentDoc.fileUri} />
+            <ZoomableImage uri={resolveDocumentUri(currentDoc.fileUri)} />
           )}
 
           {/* Previous / Next Page Controls for Multi-Page */}

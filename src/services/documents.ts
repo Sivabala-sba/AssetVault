@@ -20,29 +20,43 @@ function getSharingModule(): any {
 }
 
 /**
- * Returns the permanent private directory URI for storing documents.
+ * Returns the app's permanent base document directory URI (never cache).
  */
-export function getDocumentsDirectory(): string {
+export function getPermanentBaseDirectory(): string {
   try {
     if (Paths && Paths.document && Paths.document.uri) {
       const u = Paths.document.uri;
-      return u.endsWith('/') ? `${u}documents/` : `${u}/documents/`;
+      return u.endsWith('/') ? u : `${u}/`;
     }
   } catch {}
 
   if (FileSystem.documentDirectory) {
     const d = FileSystem.documentDirectory;
-    return d.endsWith('/') ? `${d}documents/` : `${d}/documents/`;
+    return d.endsWith('/') ? d : `${d}/`;
   }
 
-  try {
-    if (Paths && Paths.cache && Paths.cache.uri) {
-      const u = Paths.cache.uri;
-      return u.endsWith('/') ? `${u}documents/` : `${u}/documents/`;
-    }
-  } catch {}
+  return '';
+}
 
-  return `${FileSystem.cacheDirectory || ''}documents/`;
+/**
+ * Returns the permanent private directory URI for storing documents.
+ */
+export function getDocumentsDirectory(): string {
+  return `${getPermanentBaseDirectory()}documents/`;
+}
+
+/**
+ * Resolves a stored document path (relative like "documents/doc_123.jpg" or legacy absolute URI)
+ * into a full file:// URI ready for <Image>, Sharing, FileSystem, or OCR.
+ */
+export function resolveDocumentUri(storedPath?: string | null): string {
+  if (!storedPath) return '';
+  if (/^(file:\/\/|content:\/\/|https?:\/\/|data:)/i.test(storedPath)) {
+    return storedPath;
+  }
+  const cleanRel = storedPath.replace(/^\/+/, '');
+  const base = getPermanentBaseDirectory();
+  return base ? `${base}${cleanRel}` : storedPath;
 }
 
 /**
@@ -75,12 +89,19 @@ export async function ensureDocumentsDirectory(): Promise<string> {
 
 /**
  * Copies a source file (from camera/gallery/cache/picker) into the app's
- * permanent private storage, keeping the original file untouched.
+ * permanent private documents directory (never cache), keeping the original untouched,
+ * and returns the relative path (e.g. "documents/doc_xxx.jpg").
  */
 export async function saveFileToPrivateStorage(
   sourceUri: string,
   preferredExtension?: string
 ): Promise<string> {
+  const baseDir = getPermanentBaseDirectory();
+  if (!baseDir) {
+    // Pure Jest / non-device test environment without native documentDirectory
+    return sourceUri;
+  }
+
   const dir = await ensureDocumentsDirectory();
 
   // Extract extension from URI or fallback
@@ -92,6 +113,7 @@ export async function saveFileToPrivateStorage(
   ext = ext?.toLowerCase() || 'pdf';
 
   const filename = `${generateId('doc')}.${ext}`;
+  const relativePath = `documents/${filename}`;
   const destUri = dir.endsWith('/') ? `${dir}${filename}` : `${dir}/${filename}`;
 
   // Method 1: Modern SDK 58 File.copy
@@ -99,7 +121,7 @@ export async function saveFileToPrivateStorage(
     const srcFile = new File(sourceUri);
     const dstFile = new File(destUri);
     await srcFile.copy(dstFile);
-    return destUri;
+    return relativePath;
   } catch (errModern) {
     // Method 2: Legacy FileSystem.copyAsync
     try {
@@ -107,7 +129,7 @@ export async function saveFileToPrivateStorage(
         from: sourceUri,
         to: destUri,
       });
-      return destUri;
+      return relativePath;
     } catch (errLegacy) {
       // Method 3: Read and write base64 (bulletproof for Android content:// and virtual URIs)
       try {
@@ -117,14 +139,14 @@ export async function saveFileToPrivateStorage(
         await FileSystem.writeAsStringAsync(destUri, base64, {
           encoding: FileSystem.EncodingType.Base64,
         });
-        return destUri;
+        return relativePath;
       } catch (errBase64) {
-        console.warn('All file copy methods failed, using sourceUri fallback:', {
+        console.error('Failed to copy file to permanent documents directory:', {
           errModern,
           errLegacy,
           errBase64,
         });
-        return sourceUri;
+        throw new Error('Could not save file to permanent storage.');
       }
     }
   }
@@ -134,8 +156,11 @@ export async function saveFileToPrivateStorage(
  * Deletes a file from the app's private storage.
  */
 export async function deleteFileFromPrivateStorage(fileUri: string): Promise<void> {
+  const resolvedUri = resolveDocumentUri(fileUri);
+  if (!resolvedUri) return;
+
   try {
-    const file = new File(fileUri);
+    const file = new File(resolvedUri);
     if (file.exists) {
       file.delete();
       return;
@@ -143,9 +168,9 @@ export async function deleteFileFromPrivateStorage(fileUri: string): Promise<voi
   } catch {}
 
   try {
-    const info = await FileSystem.getInfoAsync(fileUri);
+    const info = await FileSystem.getInfoAsync(resolvedUri);
     if (info.exists) {
-      await FileSystem.deleteAsync(fileUri, { idempotent: true });
+      await FileSystem.deleteAsync(resolvedUri, { idempotent: true });
     }
   } catch (e) {
     console.warn('Error deleting file from storage:', e);
@@ -161,9 +186,11 @@ export async function openDocument(
   fileUri: string,
   title: string = 'Asset Document'
 ): Promise<boolean> {
+  const resolvedUri = resolveDocumentUri(fileUri);
+
   // 1. Try modern SDK 58 File.preview
   try {
-    const file = new File(fileUri);
+    const file = new File(resolvedUri);
     if (file && (await file.canPreview())) {
       await file.preview({ title });
       return true;
@@ -178,10 +205,10 @@ export async function openDocument(
     try {
       const isAvailable = await sharing.isAvailableAsync();
       if (isAvailable) {
-        await sharing.shareAsync(fileUri, {
+        await sharing.shareAsync(resolvedUri, {
           dialogTitle: title,
-          mimeType: fileUri.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'image/jpeg',
-          UTI: fileUri.toLowerCase().endsWith('.pdf') ? 'com.adobe.pdf' : 'public.jpeg',
+          mimeType: resolvedUri.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'image/jpeg',
+          UTI: resolvedUri.toLowerCase().endsWith('.pdf') ? 'com.adobe.pdf' : 'public.jpeg',
         });
         return true;
       }
@@ -192,16 +219,16 @@ export async function openDocument(
 
   // 3. Fallback to Linking.openURL
   try {
-    const canOpen = await Linking.canOpenURL(fileUri);
+    const canOpen = await Linking.canOpenURL(resolvedUri);
     if (canOpen) {
-      await Linking.openURL(fileUri);
+      await Linking.openURL(resolvedUri);
       return true;
     }
   } catch {}
 
   // 4. Fallback to Share.share
   try {
-    await Share.share({ title, url: fileUri });
+    await Share.share({ title, url: resolvedUri });
     return true;
   } catch (e) {
     console.error('All open/view options failed:', e);
@@ -216,15 +243,16 @@ export async function shareDocument(
   fileUri: string,
   title: string = 'Asset Document'
 ): Promise<void> {
+  const resolvedUri = resolveDocumentUri(fileUri);
   const sharing = getSharingModule();
   if (sharing && sharing.isAvailableAsync) {
     try {
       const isAvailable = await sharing.isAvailableAsync();
       if (isAvailable) {
-        await sharing.shareAsync(fileUri, {
+        await sharing.shareAsync(resolvedUri, {
           dialogTitle: title,
-          mimeType: fileUri.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'image/jpeg',
-          UTI: fileUri.toLowerCase().endsWith('.pdf') ? 'com.adobe.pdf' : 'public.jpeg',
+          mimeType: resolvedUri.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'image/jpeg',
+          UTI: resolvedUri.toLowerCase().endsWith('.pdf') ? 'com.adobe.pdf' : 'public.jpeg',
         });
         return;
       }
@@ -237,7 +265,7 @@ export async function shareDocument(
   try {
     await Share.share({
       title,
-      url: fileUri,
+      url: resolvedUri,
     });
   } catch (e) {
     console.error('Share failed:', e);

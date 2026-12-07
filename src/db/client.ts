@@ -429,8 +429,40 @@ class InMemoryDatabase implements DatabaseClient {
 
 let dbInstance: DatabaseClient | null = null;
 
+function tryOpenRealSqlite(): DatabaseClient | null {
+  if (typeof process !== 'undefined' && process.env?.JEST_WORKER_ID) {
+    return null;
+  }
+  try {
+    // Check if native ExpoSQLite module exists before requiring expo-sqlite
+    const { requireOptionalNativeModule } = require('expo-modules-core');
+    const nativeSqlite = requireOptionalNativeModule('ExpoSQLite');
+    if (!nativeSqlite) {
+      return null;
+    }
+
+    const SQLite = require('expo-sqlite');
+    if (!SQLite || typeof SQLite.openDatabaseSync !== 'function') {
+      return null;
+    }
+
+    const db = SQLite.openDatabaseSync('assetvault.db');
+    return {
+      execAsync: (sql: string) => db.execAsync(sql),
+      runAsync: (sql: string, params: unknown[] = []) => db.runAsync(sql, params),
+      getAllAsync: <T = Record<string, unknown>>(sql: string, params: unknown[] = []) =>
+        db.getAllAsync(sql, params) as Promise<T[]>,
+      getFirstAsync: <T = Record<string, unknown>>(sql: string, params: unknown[] = []) =>
+        db.getFirstAsync(sql, params) as Promise<T | null>,
+    };
+  } catch (e) {
+    console.warn('ExpoSQLite unavailable, falling back to InMemoryDatabase:', e);
+    return null;
+  }
+}
+
 export function getDb(): DatabaseClient {
   if (dbInstance) return dbInstance;
-  dbInstance = new InMemoryDatabase();
+  dbInstance = tryOpenRealSqlite() ?? new InMemoryDatabase();
   return dbInstance;
 }

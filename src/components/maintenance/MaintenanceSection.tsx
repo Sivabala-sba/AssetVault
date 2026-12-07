@@ -19,6 +19,7 @@ import {
 import { maintenanceRepository, serviceHistoryRepository } from '../../db/maintenance';
 import { reminderRepository } from '../../db/reminders';
 import { documentRepository } from '../../db/documents';
+import { resolveDocumentUri } from '../../services/documents';
 import {
   scheduleReminderNotifications,
   rescheduleReminderNotifications,
@@ -453,13 +454,13 @@ export function MaintenanceSection({
               <View style={styles.photosStrip}>
                 {entry.beforePhotos?.map((uri, i) => (
                   <View key={`b-${i}`} style={styles.photoItem}>
-                    <Image source={{ uri }} style={styles.photoThumb} />
+                    <Image source={{ uri: resolveDocumentUri(uri) }} style={styles.photoThumb} />
                     <Text style={styles.photoTag}>Before</Text>
                   </View>
                 ))}
                 {entry.afterPhotos?.map((uri, i) => (
                   <View key={`a-${i}`} style={styles.photoItem}>
-                    <Image source={{ uri }} style={styles.photoThumb} />
+                    <Image source={{ uri: resolveDocumentUri(uri) }} style={styles.photoThumb} />
                     <Text style={styles.photoTag}>After</Text>
                   </View>
                 ))}

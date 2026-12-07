@@ -1,4 +1,5 @@
 import { NativeModules } from 'react-native';
+import { resolveDocumentUri } from './documents';
 
 export interface OcrTextBlock {
   text: string;
@@ -133,7 +134,8 @@ export async function recognizeDocumentsText(
   const pageTexts: string[] = [];
 
   for (const file of imageFiles) {
-    const res = await engine.recognizeText(file.uri);
+    const resolvedUri = resolveDocumentUri(file.uri);
+    const res = await engine.recognizeText(resolvedUri);
     if (res.fullText) {
       pageTexts.push(res.fullText);
       allBlocks.push(...res.blocks);

@@ -4,7 +4,7 @@ import { format } from 'date-fns';
 import { assetRepository } from '../db/assets';
 import { reminderRepository } from '../db/reminders';
 import { warrantyClaimRepository } from '../db/claims';
-import { getDocumentsDirectory, shareDocument } from './documents';
+import { getDocumentsDirectory, shareDocument, resolveDocumentUri } from './documents';
 import { clearAllSecurityKeys } from './security';
 
 /**
@@ -38,9 +38,10 @@ export async function exportAllDataAsZip(): Promise<string> {
     for (const asset of assets) {
       for (const doc of asset.documents || []) {
         try {
-          const info = await FileSystem.getInfoAsync(doc.fileUri);
+          const resolvedUri = resolveDocumentUri(doc.fileUri);
+          const info = await FileSystem.getInfoAsync(resolvedUri);
           if (info.exists) {
-            const base64 = await FileSystem.readAsStringAsync(doc.fileUri, {
+            const base64 = await FileSystem.readAsStringAsync(resolvedUri, {
               encoding: FileSystem.EncodingType.Base64,
             });
             const ext = doc.fileUri.split('.').pop()?.split('?')[0] || 'bin';
