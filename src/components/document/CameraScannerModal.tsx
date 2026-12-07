@@ -200,6 +200,13 @@ export function CameraScannerModal({
     }
   };
 
+  const handleClose = () => {
+    setPages([]);
+    setSelectedIndex(0);
+    setTitle('');
+    onClose();
+  };
+
   const currentPage = pages[selectedIndex];
 
   return (
@@ -207,12 +214,12 @@ export function CameraScannerModal({
       visible={visible}
       animationType="slide"
       presentationStyle="pageSheet"
-      onRequestClose={onClose}
+      onRequestClose={handleClose}
     >
       <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
         {/* Header */}
         <View style={[styles.header, { borderBottomColor: theme.custom.border }]}>
-          <TouchableOpacity onPress={onClose} style={styles.headerBtn}>
+          <TouchableOpacity onPress={handleClose} style={styles.headerBtn}>
             <MaterialCommunityIcons name="close" size={24} color={theme.colors.onSurface} />
           </TouchableOpacity>
           <Text style={[styles.headerTitle, { color: theme.colors.onSurface }]}>

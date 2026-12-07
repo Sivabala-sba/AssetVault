@@ -447,13 +447,16 @@ function tryOpenRealSqlite(): DatabaseClient | null {
     }
 
     const db = SQLite.openDatabaseSync('assetvault.db');
+    const sanitizeParams = (params: unknown[] = []) =>
+      params.map((p) => (p === undefined ? null : p));
     return {
       execAsync: (sql: string) => db.execAsync(sql),
-      runAsync: (sql: string, params: unknown[] = []) => db.runAsync(sql, params),
+      runAsync: (sql: string, params: unknown[] = []) =>
+        db.runAsync(sql, sanitizeParams(params)),
       getAllAsync: <T = Record<string, unknown>>(sql: string, params: unknown[] = []) =>
-        db.getAllAsync(sql, params) as Promise<T[]>,
+        db.getAllAsync(sql, sanitizeParams(params)) as Promise<T[]>,
       getFirstAsync: <T = Record<string, unknown>>(sql: string, params: unknown[] = []) =>
-        db.getFirstAsync(sql, params) as Promise<T | null>,
+        db.getFirstAsync(sql, sanitizeParams(params)) as Promise<T | null>,
     };
   } catch (e) {
     console.warn('ExpoSQLite unavailable, falling back to InMemoryDatabase:', e);

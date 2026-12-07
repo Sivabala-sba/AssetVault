@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import {
   View,
   StyleSheet,
@@ -32,6 +32,7 @@ import { generateId } from '../../utils/id';
 import { DocumentPickerModal } from '../document/DocumentPickerModal';
 import { DocumentViewerModal } from '../document/DocumentViewerModal';
 import { DocumentCard } from '../document/DocumentCard';
+import { deleteFileFromPrivateStorage } from '../../services/documents';
 import type { Asset, AssetCategory, AssetDocument, OdometerReading } from '../../types/models';
 
 export interface AssetFormData {
@@ -76,6 +77,7 @@ interface AssetFormProps {
   initialValues?: Partial<Asset>;
   initialSubType?: string;
   onSubmit: (data: AssetFormData) => Promise<void>;
+  onDocumentsChange?: (documents: AssetDocument[]) => void;
   submitLabel?: string;
   isEditing?: boolean;
 }
@@ -84,6 +86,7 @@ export function AssetForm({
   initialValues,
   initialSubType,
   onSubmit,
+  onDocumentsChange,
   submitLabel,
   isEditing = false,
 }: AssetFormProps) {
@@ -110,6 +113,26 @@ export function AssetForm({
   const [notes, setNotes] = useState(initialValues?.notes || '');
   const [photos] = useState<string[]>(initialValues?.photos || []);
   const [documents, setDocuments] = useState<AssetDocument[]>(initialValues?.documents || []);
+  const savedDocIdsRef = useRef<Set<string>>(
+    new Set(isEditing ? (initialValues?.documents || []).map((d) => d.id) : [])
+  );
+
+  const updateDocuments = (updater: (prev: AssetDocument[]) => AssetDocument[]) => {
+    setDocuments((prev) => {
+      const next = updater(prev);
+      onDocumentsChange?.(next);
+      return next;
+    });
+  };
+
+  const handleRemoveDocument = (doc: AssetDocument) => {
+    updateDocuments((prev) => prev.filter((d) => d.id !== doc.id));
+    if (!savedDocIdsRef.current.has(doc.id)) {
+      deleteFileFromPrivateStorage(doc.fileUri).catch((err) => {
+        console.warn('Failed to delete draft document file:', err);
+      });
+    }
+  };
 
   // Warranty form states (Stage 2)
   const [warrantyProvider, setWarrantyProvider] = useState(initialValues?.warrantyProvider || '');
@@ -834,9 +857,7 @@ export function AssetForm({
                 setDocViewerIndex(idx);
                 setDocViewerVisible(true);
               }}
-              onDelete={() => {
-                setDocuments((prev) => prev.filter((_, i) => i !== idx));
-              }}
+              onDelete={() => handleRemoveDocument(doc)}
               compact
             />
           ))
@@ -1029,7 +1050,7 @@ export function AssetForm({
       <DocumentPickerModal
         visible={docPickerVisible}
         onDocumentsSelected={(newDocs) => {
-          setDocuments((prev) => [...prev, ...newDocs]);
+          updateDocuments((prev) => [...prev, ...newDocs]);
         }}
         onClose={() => setDocPickerVisible(false)}
       />
@@ -1041,7 +1062,7 @@ export function AssetForm({
         initialIndex={docViewerIndex}
         onClose={() => setDocViewerVisible(false)}
         onDelete={(doc) => {
-          setDocuments((prev) => prev.filter((d) => d.id !== doc.id));
+          handleRemoveDocument(doc);
           setDocViewerVisible(false);
         }}
       />

@@ -24,8 +24,12 @@ jest.mock('expo-file-system/legacy', () => ({
   deleteAsync: jest.fn().mockResolvedValue(undefined),
 }));
 
+const mockGetDocumentAsync = jest.fn();
+
 jest.mock('expo-image-picker', () => ({}));
-jest.mock('expo-document-picker', () => ({}));
+jest.mock('expo-document-picker', () => ({
+  getDocumentAsync: (...args: any[]) => mockGetDocumentAsync(...args),
+}));
 jest.mock('expo-sharing', () => ({}));
 jest.mock('expo-intent-launcher', () => ({}), { virtual: true });
 
@@ -34,6 +38,7 @@ import {
   getDocumentsDirectory,
   resolveDocumentUri,
   saveFileToPrivateStorage,
+  pickDocumentsFromFiles,
 } from '../../src/services/documents';
 
 describe('Document permanent storage & URI resolution', () => {
@@ -89,5 +94,30 @@ describe('Document permanent storage & URI resolution', () => {
       from: 'file:///data/user/0/com.assetvault/cache/ImagePicker/temp.jpg',
       to: `file:///data/user/0/com.assetvault/files/${relativePath}`,
     });
+  });
+
+  it('picks PDFs with missing extension or octet-stream mimeType and normalizes to .pdf', async () => {
+    mockGetDocumentAsync.mockResolvedValueOnce({
+      canceled: false,
+      assets: [
+        {
+          uri: 'file:///data/user/0/com.assetvault/cache/DocumentPicker/1234',
+          name: 'WarrantyCertificate',
+          mimeType: 'application/pdf',
+        },
+        {
+          uri: 'file:///data/user/0/com.assetvault/cache/DocumentPicker/invoice.pdf',
+          name: 'invoice.pdf',
+          mimeType: 'application/octet-stream',
+        },
+      ],
+    });
+
+    const picked = await pickDocumentsFromFiles(true);
+    expect(picked).toHaveLength(2);
+    expect(picked[0].uri).toMatch(/^documents\/doc-.*\.pdf$/);
+    expect(picked[0].mimeType).toBe('application/pdf');
+    expect(picked[1].uri).toMatch(/^documents\/doc-.*\.pdf$/);
+    expect(picked[1].mimeType).toBe('application/pdf');
   });
 });

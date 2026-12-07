@@ -351,7 +351,7 @@ export async function pickDocumentsFromFiles(
 ): Promise<PickedDocumentResult[]> {
   try {
     const result = await DocumentPicker.getDocumentAsync({
-      type: ['application/pdf', 'image/*'],
+      type: ['application/pdf', 'application/x-pdf', 'image/*'],
       multiple: allowsMultiple,
       copyToCacheDirectory: true,
     });
@@ -362,12 +362,22 @@ export async function pickDocumentsFromFiles(
 
     const results: PickedDocumentResult[] = [];
     for (const asset of result.assets) {
-      const ext = asset.name?.split('.').pop() || (asset.mimeType === 'application/pdf' ? 'pdf' : 'jpg');
+      const hasDot = Boolean(asset.name && asset.name.includes('.'));
+      const rawExt = hasDot ? asset.name!.split('.').pop()?.toLowerCase() : undefined;
+      const isPdfMime = asset.mimeType?.toLowerCase().includes('pdf');
+      const ext = rawExt || (isPdfMime ? 'pdf' : 'jpg');
+      const normalizedMime =
+        asset.mimeType && asset.mimeType !== 'application/octet-stream'
+          ? asset.mimeType
+          : ext === 'pdf'
+          ? 'application/pdf'
+          : 'image/jpeg';
+
       const savedUri = await saveFileToPrivateStorage(asset.uri, ext);
       results.push({
         uri: savedUri,
         name: asset.name || `Document-${Date.now()}.${ext}`,
-        mimeType: asset.mimeType || (ext === 'pdf' ? 'application/pdf' : 'image/jpeg'),
+        mimeType: normalizedMime,
       });
     }
 
@@ -375,7 +385,7 @@ export async function pickDocumentsFromFiles(
   } catch (e: any) {
     if (e.message?.includes('cancelled')) return [];
     console.error('pickDocumentsFromFiles error:', e);
-    return [];
+    throw e;
   }
 }
 

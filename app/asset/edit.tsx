@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { View, StyleSheet, TouchableOpacity, Alert } from 'react-native';
 import { Text, ActivityIndicator } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -8,8 +8,9 @@ import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../../src/hooks/useAppTheme';
 import { AssetForm, AssetFormData } from '../../src/components/asset/AssetForm';
 import { assetRepository } from '../../src/db/assets';
+import { deleteFileFromPrivateStorage } from '../../src/services/documents';
 import { Spacing, Typography } from '../../src/theme/tokens';
-import type { Asset } from '../../src/types/models';
+import type { Asset, AssetDocument } from '../../src/types/models';
 
 export default function EditAssetScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -19,6 +20,9 @@ export default function EditAssetScreen() {
 
   const [asset, setAsset] = useState<Asset | null>(null);
   const [loading, setLoading] = useState(true);
+  const savedDocIdsRef = useRef<Set<string>>(new Set());
+  const currentDocsRef = useRef<AssetDocument[]>([]);
+  const isSavedRef = useRef(false);
 
   useEffect(() => {
     async function load() {
@@ -26,6 +30,10 @@ export default function EditAssetScreen() {
       try {
         const data = await assetRepository.getById(id);
         setAsset(data);
+        if (data?.documents) {
+          savedDocIdsRef.current = new Set(data.documents.map((d) => d.id));
+          currentDocsRef.current = data.documents;
+        }
       } catch (e) {
         console.error('Failed to load asset for edit:', e);
       } finally {
@@ -34,6 +42,21 @@ export default function EditAssetScreen() {
     }
     load();
   }, [id]);
+
+  // Clean up only newly added unsaved document files if Edit Asset is cancelled
+  useEffect(() => {
+    return () => {
+      if (!isSavedRef.current) {
+        currentDocsRef.current.forEach((doc) => {
+          if (!savedDocIdsRef.current.has(doc.id)) {
+            deleteFileFromPrivateStorage(doc.fileUri).catch((err) => {
+              console.warn('Failed to delete abandoned edit draft file:', err);
+            });
+          }
+        });
+      }
+    };
+  }, []);
 
   const handleUpdateAsset = async (formData: AssetFormData) => {
     if (!asset) return;
@@ -75,6 +98,7 @@ export default function EditAssetScreen() {
 
     try {
       await assetRepository.update(updatedAsset);
+      isSavedRef.current = true;
       router.back();
     } catch (e) {
       console.error('Failed to update asset:', e);
@@ -125,6 +149,9 @@ export default function EditAssetScreen() {
       <AssetForm
         initialValues={asset}
         onSubmit={handleUpdateAsset}
+        onDocumentsChange={(docs) => {
+          currentDocsRef.current = docs;
+        }}
         isEditing
       />
     </SafeAreaView>

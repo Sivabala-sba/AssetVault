@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { View, StyleSheet, ScrollView, TouchableOpacity, Alert } from 'react-native';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
+import { View, StyleSheet, ScrollView, TouchableOpacity, Alert, BackHandler } from 'react-native';
 import { Text, ActivityIndicator } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -13,6 +13,7 @@ import { DocumentPickerModal } from '../../src/components/document/DocumentPicke
 import { ReviewExtractionView } from '../../src/components/document/ReviewExtractionView';
 import { assetRepository } from '../../src/db/assets';
 import { recognizeDocumentsText, OcrServiceError } from '../../src/services/ocr';
+import { deleteFileFromPrivateStorage } from '../../src/services/documents';
 import { extractDocumentFields, OcrExtractionResult } from '../../src/logic/ocrExtraction';
 import { maskSensitivePaymentDetails } from '../../src/logic/privacy';
 import { generateId } from '../../src/utils/id';
@@ -93,9 +94,72 @@ export default function AddAssetScreen() {
   const [extractionResult, setExtractionResult] = useState<OcrExtractionResult | null>(null);
   const [prefillValues, setPrefillValues] = useState<Partial<Asset>>({});
 
+  const draftDocsRef = useRef<AssetDocument[]>([]);
+  const isSavedRef = useRef(false);
+
+  const updateDraftDocs = useCallback((docs: AssetDocument[]) => {
+    draftDocsRef.current = docs;
+    setAttachedDocs(docs);
+  }, []);
+
+  const cleanupDraftFiles = useCallback((docs: AssetDocument[]) => {
+    docs.forEach((doc) => {
+      deleteFileFromPrivateStorage(doc.fileUri).catch((err) => {
+        console.warn('Failed to delete abandoned draft file:', err);
+      });
+    });
+  }, []);
+
+  const resetDraftState = useCallback(
+    (deleteFiles = true) => {
+      if (deleteFiles && !isSavedRef.current && draftDocsRef.current.length > 0) {
+        cleanupDraftFiles(draftDocsRef.current);
+      }
+      draftDocsRef.current = [];
+      setAttachedDocs([]);
+      setExtractionResult(null);
+      setPrefillValues({});
+      setCameraModalVisible(false);
+      setPickerModalVisible(false);
+      setMode('options');
+    },
+    [cleanupDraftFiles]
+  );
+
+  // Ensure any abandoned draft files are deleted when leaving Add Asset without saving
+  useEffect(() => {
+    return () => {
+      if (!isSavedRef.current && draftDocsRef.current.length > 0) {
+        cleanupDraftFiles(draftDocsRef.current);
+      }
+    };
+  }, [cleanupDraftFiles]);
+
+  const handleBack = useCallback(() => {
+    if (mode === 'form' && extractionResult) {
+      setMode('review');
+      return true;
+    }
+    if (mode === 'form' || mode === 'review') {
+      resetDraftState(true);
+      return true;
+    }
+    resetDraftState(true);
+    router.back();
+    return true;
+  }, [mode, extractionResult, resetDraftState, router]);
+
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', handleBack);
+    return () => sub.remove();
+  }, [handleBack]);
+
   const handleOptionPress = (option: OptionItem) => {
+    if (draftDocsRef.current.length > 0) {
+      resetDraftState(true);
+    }
     if (option.id === 'manual') {
-      setPrefillValues({ documents: attachedDocs });
+      setPrefillValues({ documents: [] });
       setExtractionResult(null);
       setMode('form');
     } else if (option.id === 'upload_doc') {
@@ -107,8 +171,8 @@ export default function AddAssetScreen() {
   };
 
   const runOcrAndTransition = async (newDocs: AssetDocument[], hintType: DocumentType) => {
-    const combinedDocs = [...attachedDocs, ...newDocs];
-    setAttachedDocs(combinedDocs);
+    const combinedDocs = [...newDocs];
+    updateDraftDocs(combinedDocs);
     setMode('processing');
 
     try {
@@ -123,7 +187,7 @@ export default function AddAssetScreen() {
         ...doc,
         extractedText: doc.extractedText || maskedText,
       }));
-      setAttachedDocs(docsWithOcr);
+      updateDraftDocs(docsWithOcr);
 
       const extracted = extractDocumentFields(maskedText, hintType);
       setExtractionResult(extracted);
@@ -166,7 +230,7 @@ export default function AddAssetScreen() {
     partialData: Partial<AssetFormData>,
     updatedDocs: AssetDocument[]
   ) => {
-    setAttachedDocs(updatedDocs);
+    updateDraftDocs(updatedDocs);
     setPrefillValues({
       ...partialData,
       documents: updatedDocs,
@@ -223,6 +287,11 @@ export default function AddAssetScreen() {
 
     try {
       await assetRepository.insert(newAsset);
+      isSavedRef.current = true;
+      draftDocsRef.current = [];
+      setAttachedDocs([]);
+      setExtractionResult(null);
+      setPrefillValues({});
       // Navigate to the newly created asset details
       router.replace(`/asset/${newAsset.id}` as any);
     } catch (e) {
@@ -239,15 +308,7 @@ export default function AddAssetScreen() {
       {/* Top Navigation Bar */}
       <View style={[styles.topBar, { borderBottomColor: theme.custom.border }]}>
         <TouchableOpacity
-          onPress={() => {
-            if (mode === 'form' && extractionResult) {
-              setMode('review');
-            } else if (mode === 'form' || mode === 'review') {
-              setMode('options');
-            } else {
-              router.back();
-            }
-          }}
+          onPress={handleBack}
           style={styles.backBtn}
         >
           <MaterialCommunityIcons
@@ -379,6 +440,7 @@ export default function AddAssetScreen() {
               : { documents: attachedDocs }
           }
           onSubmit={handleSaveAsset}
+          onDocumentsChange={updateDraftDocs}
         />
       )}
 

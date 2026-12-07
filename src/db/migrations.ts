@@ -113,10 +113,24 @@ export async function initDatabase(): Promise<void> {
 
   // Safe additive column migrations for existing databases
   const alterStatements = [
-    `ALTER TABLE maintenance_tasks ADD COLUMN reminderId TEXT;`,
-    `ALTER TABLE service_history ADD COLUMN taskId TEXT;`,
-    `ALTER TABLE service_history ADD COLUMN beforePhotos TEXT NOT NULL DEFAULT '[]';`,
-    `ALTER TABLE service_history ADD COLUMN afterPhotos TEXT NOT NULL DEFAULT '[]';`,
+    // assets
+    `ALTER TABLE assets ADD COLUMN brand TEXT;`,
+    `ALTER TABLE assets ADD COLUMN modelNumber TEXT;`,
+    `ALTER TABLE assets ADD COLUMN serialNumber TEXT;`,
+    `ALTER TABLE assets ADD COLUMN imeiNumber TEXT;`,
+    `ALTER TABLE assets ADD COLUMN purchaseDate TEXT;`,
+    `ALTER TABLE assets ADD COLUMN purchasePrice REAL;`,
+    `ALTER TABLE assets ADD COLUMN seller TEXT;`,
+    `ALTER TABLE assets ADD COLUMN invoiceNumber TEXT;`,
+    `ALTER TABLE assets ADD COLUMN location TEXT;`,
+    `ALTER TABLE assets ADD COLUMN warrantyProvider TEXT;`,
+    `ALTER TABLE assets ADD COLUMN warrantyStartDate TEXT;`,
+    `ALTER TABLE assets ADD COLUMN warrantyEndDate TEXT;`,
+    `ALTER TABLE assets ADD COLUMN warrantyDurationMonths INTEGER;`,
+    `ALTER TABLE assets ADD COLUMN coverageDetails TEXT;`,
+    `ALTER TABLE assets ADD COLUMN exclusions TEXT;`,
+    `ALTER TABLE assets ADD COLUMN customerCareNumber TEXT;`,
+    `ALTER TABLE assets ADD COLUMN claimInstructions TEXT;`,
     `ALTER TABLE assets ADD COLUMN registrationNumber TEXT;`,
     `ALTER TABLE assets ADD COLUMN chassisNumber TEXT;`,
     `ALTER TABLE assets ADD COLUMN engineNumber TEXT;`,
@@ -127,6 +141,37 @@ export async function initDatabase(): Promise<void> {
     `ALTER TABLE assets ADD COLUMN pucExpiry TEXT;`,
     `ALTER TABLE assets ADD COLUMN registrationExpiry TEXT;`,
     `ALTER TABLE assets ADD COLUMN odometerReadings TEXT DEFAULT '[]';`,
+    `ALTER TABLE assets ADD COLUMN notes TEXT;`,
+    `ALTER TABLE assets ADD COLUMN photos TEXT NOT NULL DEFAULT '[]';`,
+    `ALTER TABLE assets ADD COLUMN createdAt TEXT;`,
+    `ALTER TABLE assets ADD COLUMN updatedAt TEXT;`,
+    // asset_documents
+    `ALTER TABLE asset_documents ADD COLUMN title TEXT;`,
+    `ALTER TABLE asset_documents ADD COLUMN extractedText TEXT;`,
+    `ALTER TABLE asset_documents ADD COLUMN mimeType TEXT;`,
+    // maintenance_tasks
+    `ALTER TABLE maintenance_tasks ADD COLUMN lastDoneDate TEXT;`,
+    `ALTER TABLE maintenance_tasks ADD COLUMN isSuggestion INTEGER NOT NULL DEFAULT 1;`,
+    `ALTER TABLE maintenance_tasks ADD COLUMN reminderId TEXT;`,
+    // service_history
+    `ALTER TABLE service_history ADD COLUMN taskId TEXT;`,
+    `ALTER TABLE service_history ADD COLUMN technicianName TEXT;`,
+    `ALTER TABLE service_history ADD COLUMN cost REAL NOT NULL DEFAULT 0;`,
+    `ALTER TABLE service_history ADD COLUMN partsReplaced TEXT;`,
+    `ALTER TABLE service_history ADD COLUMN invoiceDocumentId TEXT;`,
+    `ALTER TABLE service_history ADD COLUMN beforePhotos TEXT NOT NULL DEFAULT '[]';`,
+    `ALTER TABLE service_history ADD COLUMN afterPhotos TEXT NOT NULL DEFAULT '[]';`,
+    // reminders
+    `ALTER TABLE reminders ADD COLUMN alertOffsetsDays TEXT NOT NULL DEFAULT '[60,30,14,3]';`,
+    `ALTER TABLE reminders ADD COLUMN repeatFrequency TEXT;`,
+    `ALTER TABLE reminders ADD COLUMN status TEXT NOT NULL DEFAULT 'upcoming';`,
+    `ALTER TABLE reminders ADD COLUMN snoozedUntil TEXT;`,
+    `ALTER TABLE reminders ADD COLUMN notificationTime TEXT DEFAULT '09:00';`,
+    // warranty_claims
+    `ALTER TABLE warranty_claims ADD COLUMN status TEXT NOT NULL DEFAULT 'draft';`,
+    `ALTER TABLE warranty_claims ADD COLUMN mediaUris TEXT NOT NULL DEFAULT '[]';`,
+    `ALTER TABLE warranty_claims ADD COLUMN packetUri TEXT;`,
+    `ALTER TABLE warranty_claims ADD COLUMN notes TEXT;`,
   ];
   for (const stmt of alterStatements) {
     try {

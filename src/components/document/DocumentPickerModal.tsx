@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { View, StyleSheet, Modal, TouchableOpacity, ScrollView, Alert } from 'react-native';
 import { Text, Chip } from 'react-native-paper';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -36,6 +36,13 @@ export function DocumentPickerModal({
   const [selectedType, setSelectedType] = useState<DocumentType>(defaultType);
   const [showCameraScanner, setShowCameraScanner] = useState(false);
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (visible) {
+      setSelectedType(defaultType);
+      setShowCameraScanner(false);
+    }
+  }, [visible, defaultType]);
 
   const handlePickFromGallery = async () => {
     setLoading(true);
@@ -82,8 +89,9 @@ export function DocumentPickerModal({
         onDocumentsSelected(docs);
         onClose();
       }
-    } catch (e) {
+    } catch (e: any) {
       console.error('File pick error:', e);
+      Alert.alert(t('common.error'), t('errors.saveFailed'));
     } finally {
       setLoading(false);
     }
