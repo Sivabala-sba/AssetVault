@@ -80,7 +80,7 @@ export function ReminderCard({
 
   return (
     <Card
-      variant="outlined"
+      elevated
       style={[
         styles.card,
         isCompleted && { opacity: 0.75 },
@@ -105,16 +105,33 @@ export function ReminderCard({
         </View>
 
         <View style={styles.headerText}>
-          <Text
-            style={[
-              styles.title,
-              { color: theme.colors.onSurface },
-              isCompleted && styles.completedText,
-            ]}
-            numberOfLines={1}
-          >
-            {reminder.title}
-          </Text>
+          <View style={styles.titleRow}>
+            <Text
+              style={[
+                styles.title,
+                { color: theme.colors.onSurface },
+                isCompleted && styles.completedText,
+              ]}
+              numberOfLines={2}
+            >
+              {reminder.title}
+            </Text>
+            <TouchableOpacity
+              style={[
+                styles.topActionBtn,
+                { backgroundColor: theme.colors.primaryContainer },
+              ]}
+              onPress={() => onEdit(reminder)}
+              accessibilityLabel={t('common.edit')}
+              activeOpacity={0.75}
+            >
+              <MaterialCommunityIcons
+                name="pencil-outline"
+                size={16}
+                color={theme.colors.primary}
+              />
+            </TouchableOpacity>
+          </View>
 
           {assetName && (
             <TouchableOpacity
@@ -209,8 +226,8 @@ export function ReminderCard({
       </View>
 
       {/* Action Buttons */}
-      <View style={[styles.actionsRow, { borderTopColor: theme.custom.border }]}>
-        {!isCompleted && (
+      {!isCompleted && (
+        <View style={[styles.actionsRow, { borderTopColor: theme.custom.border }]}>
           <TouchableOpacity
             style={[styles.actionBtn, styles.completeBtn]}
             onPress={() => onComplete(reminder)}
@@ -222,9 +239,7 @@ export function ReminderCard({
             />
             <Text style={styles.completeBtnText}>{t('reminders.markComplete')}</Text>
           </TouchableOpacity>
-        )}
 
-        {!isCompleted && (
           <TouchableOpacity
             style={[
               styles.actionBtn,
@@ -243,9 +258,7 @@ export function ReminderCard({
               {t('reminders.snooze')}
             </Text>
           </TouchableOpacity>
-        )}
 
-        {!isCompleted && (
           <TouchableOpacity
             style={[
               styles.actionBtn,
@@ -264,64 +277,54 @@ export function ReminderCard({
               {t('reminders.reschedule')}
             </Text>
           </TouchableOpacity>
-        )}
-
-        <TouchableOpacity
-          style={[
-            styles.actionBtn,
-            { backgroundColor: theme.custom.surfaceVariant },
-          ]}
-          onPress={() => onEdit(reminder)}
-        >
-          <MaterialCommunityIcons
-            name="pencil-outline"
-            size={16}
-            color={theme.colors.primary}
-          />
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[
-            styles.actionBtn,
-            { backgroundColor: theme.custom.surfaceVariant },
-          ]}
-          onPress={() => onDelete(reminder)}
-        >
-          <MaterialCommunityIcons
-            name="trash-can-outline"
-            size={16}
-            color={theme.colors.error}
-          />
-        </TouchableOpacity>
-      </View>
+        </View>
+      )}
     </Card>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
-    padding: Spacing.md,
-    borderRadius: Radius.md,
-    marginBottom: Spacing.sm,
+    padding: Spacing.lg,
+    borderRadius: Radius.lg,
+    marginBottom: Spacing.md,
   },
   topRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
   },
   iconBox: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: Spacing.sm,
+    marginRight: Spacing.md,
   },
   headerText: {
     flex: 1,
   },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: Spacing.sm,
+  },
   title: {
-    ...Typography.bodyMedium,
+    flex: 1,
+    ...Typography.titleMedium,
     fontWeight: '700',
+  },
+  topActionsCol: {
+    gap: 6,
+    alignItems: 'center',
+  },
+  topActionBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   completedText: {
     textDecorationLine: 'line-through',

@@ -24,6 +24,7 @@ interface ReminderFormModalProps {
   defaultAssetId?: string;
   assets?: Array<{ id: string; name: string }>;
   onSave: (reminder: Reminder) => Promise<void>;
+  onDelete?: (reminder: Reminder) => void;
   onClose: () => void;
 }
 
@@ -36,6 +37,7 @@ export function ReminderFormModal({
   defaultAssetId,
   assets = [],
   onSave,
+  onDelete,
   onClose,
 }: ReminderFormModalProps) {
   const { t } = useTranslation();
@@ -305,21 +307,38 @@ export function ReminderFormModal({
           </ScrollView>
 
           {/* Footer buttons */}
-          <View style={styles.footer}>
-            <AppButton
-              variant="ghost"
-              label={t('common.cancel')}
-              onPress={onClose}
-              style={styles.footerBtn}
-            />
-            <AppButton
-              variant="primary"
-              label={t('common.save')}
-              loading={saving}
-              disabled={saving}
-              onPress={handleSave}
-              style={styles.footerBtn}
-            />
+          <View
+            style={[
+              styles.footer,
+              initialReminder && onDelete ? styles.footerWithDelete : null,
+            ]}
+          >
+            {initialReminder && onDelete ? (
+              <AppButton
+                variant="danger"
+                label={t('common.delete')}
+                onPress={() => {
+                  onClose();
+                  onDelete(initialReminder);
+                }}
+              />
+            ) : null}
+            <View style={styles.footerRight}>
+              <AppButton
+                variant="ghost"
+                label={t('common.cancel')}
+                onPress={onClose}
+                style={styles.footerBtn}
+              />
+              <AppButton
+                variant="primary"
+                label={t('common.save')}
+                loading={saving}
+                disabled={saving}
+                onPress={handleSave}
+                style={styles.footerBtn}
+              />
+            </View>
           </View>
         </Card>
       </View>
@@ -400,10 +419,19 @@ const styles = StyleSheet.create({
   footer: {
     flexDirection: 'row',
     justifyContent: 'flex-end',
+    alignItems: 'center',
     gap: Spacing.sm,
     paddingTop: Spacing.sm,
   },
+  footerWithDelete: {
+    justifyContent: 'space-between',
+  },
+  footerRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
+  },
   footerBtn: {
-    minWidth: 100,
+    minWidth: 88,
   },
 });

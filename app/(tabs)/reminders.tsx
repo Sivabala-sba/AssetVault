@@ -6,9 +6,10 @@ import {
   TouchableOpacity,
   Alert,
 } from 'react-native';
-import { Text, ActivityIndicator, FAB } from 'react-native-paper';
+import { Text, ActivityIndicator } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../../src/hooks/useAppTheme';
 import { SectionHeader } from '../../src/components/common/SectionHeader';
@@ -31,7 +32,7 @@ import {
   scheduleReminderNotifications,
 } from '../../src/services/notifications';
 import { generateId } from '../../src/utils/id';
-import { Typography, Spacing, Radius } from '../../src/theme/tokens';
+import { FontFamily, Typography, Spacing, Radius } from '../../src/theme/tokens';
 import type { Reminder, Asset } from '../../src/types/models';
 
 type SegmentKey = 'upcoming' | 'overdue' | 'snoozed' | 'completed';
@@ -290,54 +291,76 @@ export default function RemindersScreen() {
       style={[styles.safe, { backgroundColor: theme.colors.background }]}
       edges={['top']}
     >
-      <SectionHeader title={t('reminders.title')} />
+      {/* Top Header with Pill Add Button */}
+      <View style={styles.headerRow}>
+        <View style={styles.headerTextCol}>
+          <Text style={[styles.headerTitle, { color: theme.colors.onSurface }]}>
+            {t('reminders.title')}
+          </Text>
+          <Text style={[styles.headerSubtitle, { color: theme.custom.textSecondary }]}>
+            {t('home.sectionUpcomingSubtitle')}
+          </Text>
+        </View>
+        <TouchableOpacity
+          onPress={() => checkPermissionAndOpenModal(null)}
+          activeOpacity={0.85}
+          style={[styles.addPillBtn, { backgroundColor: theme.colors.primary }]}
+        >
+          <MaterialCommunityIcons name="plus" size={17} color="#FFFFFF" />
+          <Text style={styles.addPillText}>{t('common.add')}</Text>
+        </TouchableOpacity>
+      </View>
 
-      {/* Segmented Bar */}
+      {/* Pill Segmented Control */}
       <View style={[styles.segmentContainer, { backgroundColor: theme.custom.surfaceVariant }]}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.segmentScroll}>
-          {segments.map((seg) => {
-            const isActive = activeSegment === seg.key;
-            return (
-              <TouchableOpacity
-                key={seg.key}
-                onPress={() => setActiveSegment(seg.key)}
+        {segments.map((seg) => {
+          const isActive = activeSegment === seg.key;
+          return (
+            <TouchableOpacity
+              key={seg.key}
+              onPress={() => setActiveSegment(seg.key)}
+              activeOpacity={0.8}
+              style={[
+                styles.segmentItem,
+                isActive && [
+                  styles.segmentActive,
+                  { backgroundColor: theme.colors.surface },
+                ],
+              ]}
+            >
+              <Text
                 style={[
-                  styles.segmentItem,
-                  isActive && [styles.segmentActive, { backgroundColor: theme.colors.primaryContainer }],
+                  styles.segmentText,
+                  {
+                    color: isActive ? theme.colors.onSurface : theme.custom.textSecondary,
+                    fontFamily: isActive ? FontFamily.bold : FontFamily.semiBold,
+                    fontWeight: isActive ? '700' : '600',
+                  },
                 ]}
+                numberOfLines={1}
               >
-                <Text
+                {seg.label}
+              </Text>
+              {seg.count > 0 && (
+                <View
                   style={[
-                    styles.segmentText,
+                    styles.badge,
                     {
-                      color: isActive ? theme.colors.primary : theme.custom.textSecondary,
-                      fontWeight: isActive ? '700' : '500',
+                      backgroundColor:
+                        seg.key === 'overdue'
+                          ? theme.colors.error
+                          : isActive
+                          ? theme.colors.primary
+                          : theme.custom.textDisabled,
                     },
                   ]}
                 >
-                  {seg.label}
-                </Text>
-                {seg.count > 0 && (
-                  <View
-                    style={[
-                      styles.badge,
-                      {
-                        backgroundColor:
-                          seg.key === 'overdue'
-                            ? theme.colors.error
-                            : isActive
-                            ? theme.colors.primary
-                            : theme.custom.textDisabled,
-                      },
-                    ]}
-                  >
-                    <Text style={styles.badgeText}>{seg.count}</Text>
-                  </View>
-                )}
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
+                  <Text style={styles.badgeText}>{seg.count}</Text>
+                </View>
+              )}
+            </TouchableOpacity>
+          );
+        })}
       </View>
 
       {/* Content */}
@@ -372,21 +395,13 @@ export default function RemindersScreen() {
         </ScrollView>
       )}
 
-      {/* Floating Add Reminder Button */}
-      <FAB
-        icon="plus"
-        label={t('reminders.addReminder')}
-        style={[styles.fab, { backgroundColor: theme.colors.primary }]}
-        color="#ffffff"
-        onPress={() => checkPermissionAndOpenModal(null)}
-      />
-
       {/* Reminder Create/Edit Modal */}
       <ReminderFormModal
         visible={formModalVisible}
         initialReminder={editingReminder}
         assets={assets.map((a) => ({ id: a.id, name: a.name }))}
         onSave={handleSaveReminder}
+        onDelete={handleDelete}
         onClose={() => {
           setFormModalVisible(false);
           setEditingReminder(null);
@@ -418,52 +433,96 @@ const styles = StyleSheet.create({
   safe: {
     flex: 1,
   },
-  segmentContainer: {
-    marginHorizontal: Spacing.md,
-    marginBottom: Spacing.sm,
-    borderRadius: Radius.md,
-    padding: 4,
-  },
-  segmentScroll: {
+  headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: Spacing.xl,
+    paddingTop: Spacing.lg,
+    paddingBottom: Spacing.md,
+    gap: Spacing.md,
+  },
+  headerTextCol: {
+    flex: 1,
+  },
+  headerTitle: {
+    fontFamily: FontFamily.extraBold,
+    fontSize: 26,
+    fontWeight: '800',
+    lineHeight: 32,
+    letterSpacing: -0.4,
+  },
+  headerSubtitle: {
+    fontFamily: FontFamily.medium,
+    fontSize: 13,
+    fontWeight: '500',
+    marginTop: 2,
+  },
+  addPillBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: Radius.full,
+    shadowColor: '#1D4ED8',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.22,
+    shadowRadius: 14,
+    elevation: 4,
+  },
+  addPillText: {
+    fontFamily: FontFamily.bold,
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  segmentContainer: {
+    flexDirection: 'row',
+    marginHorizontal: Spacing.xl,
+    marginBottom: Spacing.sm,
+    borderRadius: Radius.full,
+    padding: 4,
     gap: 4,
   },
   segmentItem: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     paddingVertical: 8,
-    paddingHorizontal: Spacing.md,
-    borderRadius: Radius.sm,
-    gap: 6,
+    paddingHorizontal: 6,
+    borderRadius: Radius.full,
+    gap: 4,
   },
   segmentActive: {
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 1,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 4,
     elevation: 1,
   },
   segmentText: {
-    ...Typography.bodyMedium,
+    fontSize: 12,
   },
   badge: {
-    minWidth: 18,
-    height: 18,
-    borderRadius: 9,
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 4,
   },
   badgeText: {
-    ...Typography.bodySmall,
+    fontFamily: FontFamily.bold,
     fontSize: 10,
     fontWeight: '700',
     color: '#ffffff',
   },
   listContent: {
-    padding: Spacing.md,
-    paddingBottom: 90,
+    paddingHorizontal: Spacing.xl,
+    paddingVertical: Spacing.sm,
+    paddingBottom: 112,
   },
   loadingContainer: {
     flex: 1,
