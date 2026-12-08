@@ -3,7 +3,6 @@ import {
   View,
   StyleSheet,
   ScrollView,
-  Alert,
   TouchableOpacity,
   Linking,
   Modal,
@@ -13,14 +12,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useFocusEffect } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import * as ImagePicker from 'expo-image-picker';
 import { useAppTheme } from '../../src/hooks/useAppTheme';
 import { useSettingsStore } from '../../src/store/settingsStore';
 import { AppButton } from '../../src/components/common/AppButton';
 import { AppTextField } from '../../src/components/common/AppTextField';
-import { SectionHeader } from '../../src/components/common/SectionHeader';
 import { Card } from '../../src/components/common/Card';
-import { Spacing, Typography, Radius } from '../../src/theme/tokens';
+import { FontFamily, Palette, Spacing, Typography, Radius } from '../../src/theme/tokens';
 import { assetRepository } from '../../src/db/assets';
 import { SAMPLE_ASSETS } from '../../src/data/sampleData';
 import { APP_CONFIG } from '../../src/constants/config';
@@ -195,7 +194,7 @@ export default function SettingsScreen() {
       await refreshPermission();
       showSnack(t('settings.dataCleared'));
     } catch (e) {
-      console.error('Clear data failed:', e);
+      console.error('Failed to clear all data:', e);
       showSnack(t('errors.deleteFailed'), true);
     } finally {
       setClearingData(false);
@@ -209,58 +208,150 @@ export default function SettingsScreen() {
       ? t('privacy.permDenied')
       : t('privacy.permUndetermined');
 
+  const cardShadow = {
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: theme.dark ? 0.25 : 0.05,
+    shadowRadius: 16,
+    elevation: 2,
+  };
+
   // ── Render ─────────────────────────────────────────────────────────────────
   return (
     <SafeAreaView
       style={[styles.safe, { backgroundColor: theme.colors.background }]}
       edges={['top']}
     >
-      <SectionHeader title={t('settings.title')} />
-
       <ScrollView
         contentContainerStyle={styles.scroll}
         showsVerticalScrollIndicator={false}
       >
-        {/* ── App Lock & Security (Stage 11) ── */}
-        <SettingsGroupLabel label={t('privacy.sectionSecurity')} theme={theme} />
-
-        <Card style={styles.card} variant="outlined">
-          <SettingsRow
-            icon="shield-lock-outline"
-            title={t('privacy.appLock')}
-            subtitle={t('privacy.appLockDesc')}
-            theme={theme}
+        {/* Top Header */}
+        <View style={styles.header}>
+          <View style={styles.headerTextCol}>
+            <Text style={[styles.headerTitle, { color: theme.colors.onSurface }]}>
+              {t('settings.title')}
+            </Text>
+            <Text style={[styles.headerSubtitle, { color: theme.custom.textSecondary }]}>
+              {t('settings.subtitle')}
+            </Text>
+          </View>
+          <View
+            style={[
+              styles.headerBadge,
+              { backgroundColor: theme.colors.surface },
+              cardShadow,
+            ]}
           >
-            <View style={{ flexDirection: 'row', gap: Spacing.xs }}>
-              {pinExists && lockConfig.enabled ? (
-                <>
-                  <AppButton
-                    label={t('privacy.changePin')}
-                    onPress={() => setPinSetupVisible(true)}
-                    variant="outline"
-                    style={{ flex: 1 }}
-                  />
-                  <AppButton
-                    label={t('privacy.disableLock')}
-                    onPress={async () => {
-                      await disableAppLock();
-                      await refreshPermission();
-                      showSnack(t('privacy.pinDisabled'));
-                    }}
-                    variant="danger"
-                    style={{ flex: 1 }}
-                  />
-                </>
-              ) : (
-                <AppButton
-                  label={t('privacy.enablePin')}
-                  onPress={() => setPinSetupVisible(true)}
-                  variant="primary"
-                  icon="lock-plus-outline"
-                />
-              )}
+            <MaterialCommunityIcons
+              name="shield-lock"
+              size={20}
+              color={theme.colors.primary}
+            />
+          </View>
+        </View>
+
+        {/* Privacy Highlight Banner */}
+        <View style={styles.bannerShadowWrap}>
+          <LinearGradient
+            colors={['#1E3A8A', '#1E40AF', '#1D4ED8']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.privacyBanner}
+          >
+            <View style={styles.bannerCircle} pointerEvents="none" />
+            <View style={styles.bannerRow}>
+              <View style={styles.bannerIconCircle}>
+                <MaterialCommunityIcons name="shield-check" size={20} color="#FFFFFF" />
+              </View>
+              <View style={styles.bannerTextCol}>
+                <Text style={styles.bannerTitle}>{t('privacy.privacyExplainTitle')}</Text>
+                <Text style={styles.bannerBody}>{t('privacy.privacyExplainBody')}</Text>
+              </View>
             </View>
-          </SettingsRow>
+          </LinearGradient>
+        </View>
+
+        {/* ── Section 1: App Lock & Security ── */}
+        <SettingsGroupLabel label={t('privacy.sectionSecurity')} theme={theme} />
+        <Card elevated style={styles.sectionCard}>
+          <View style={styles.cardInnerPad}>
+            <View style={styles.featureRow}>
+              <View
+                style={[
+                  styles.circleIcon44,
+                  { backgroundColor: theme.colors.primaryContainer },
+                ]}
+              >
+                <MaterialCommunityIcons
+                  name="lock"
+                  size={22}
+                  color={theme.colors.primary}
+                />
+              </View>
+              <View style={styles.featureTextCol}>
+                <Text style={[styles.cardTitle, { color: theme.colors.onSurface }]}>
+                  {t('privacy.appLock')}
+                </Text>
+                <Text style={[styles.cardDesc, { color: theme.custom.textSecondary }]}>
+                  {t('privacy.appLockDesc')}
+                </Text>
+              </View>
+            </View>
+
+            {pinExists && lockConfig.enabled ? (
+              <View style={styles.twoBtnRow}>
+                <TouchableOpacity
+                  onPress={() => setPinSetupVisible(true)}
+                  activeOpacity={0.8}
+                  style={[
+                    styles.pillActionBtn,
+                    { backgroundColor: theme.custom.surfaceVariant, flex: 1 },
+                  ]}
+                >
+                  <MaterialCommunityIcons
+                    name="key-change"
+                    size={17}
+                    color={theme.colors.onSurface}
+                  />
+                  <Text style={[styles.pillActionText, { color: theme.colors.onSurface }]}>
+                    {t('privacy.changePin')}
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={async () => {
+                    await disableAppLock();
+                    await refreshPermission();
+                    showSnack(t('privacy.pinDisabled'));
+                  }}
+                  activeOpacity={0.8}
+                  style={[
+                    styles.pillActionBtn,
+                    { backgroundColor: theme.custom.statusDanger, flex: 1 },
+                  ]}
+                >
+                  <MaterialCommunityIcons name="lock-open-outline" size={17} color="#FFFFFF" />
+                  <Text style={[styles.pillActionText, { color: '#FFFFFF' }]}>
+                    {t('privacy.disableLock')}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            ) : (
+              <TouchableOpacity
+                onPress={() => setPinSetupVisible(true)}
+                activeOpacity={0.85}
+                style={[
+                  styles.pillActionBtn,
+                  { backgroundColor: theme.colors.primary },
+                ]}
+              >
+                <MaterialCommunityIcons name="lock-plus-outline" size={18} color="#FFFFFF" />
+                <Text style={[styles.pillActionText, { color: '#FFFFFF' }]}>
+                  {t('privacy.enablePin')}
+                </Text>
+              </TouchableOpacity>
+            )}
+          </View>
 
           {pinExists && lockConfig.enabled && (
             <>
@@ -271,7 +362,7 @@ export default function SettingsScreen() {
                     {t('privacy.biometricUnlock')}
                   </Text>
                   {!bioAvailable && (
-                    <Text style={[styles.rowSubtitle, { color: theme.custom.textSecondary }]}>
+                    <Text style={[styles.cardDesc, { color: theme.custom.textSecondary }]}>
                       {t('privacy.biometricUnavailable')}
                     </Text>
                   )}
@@ -288,8 +379,8 @@ export default function SettingsScreen() {
               </View>
 
               <Divider style={styles.divider} />
-              <View style={styles.timeoutBox}>
-                <Text style={[styles.rowTitle, { color: theme.colors.onSurface, marginBottom: Spacing.xs }]}>
+              <View style={styles.cardInnerPad}>
+                <Text style={[styles.rowTitle, { color: theme.colors.onSurface, marginBottom: 8 }]}>
                   {t('privacy.lockTimeout')}
                 </Text>
                 <View style={styles.timeoutRow}>
@@ -318,332 +409,611 @@ export default function SettingsScreen() {
           )}
         </Card>
 
-        {/* ── Device Permissions (Stage 11) ── */}
+        {/* ── Section 2: Device Permissions ── */}
         <SettingsGroupLabel label={t('privacy.sectionPermissions')} theme={theme} />
+        <Card elevated style={styles.sectionCard}>
+          <View style={styles.cardInnerPad}>
+            <PermissionRow
+              icon="camera-outline"
+              label={t('privacy.cameraPerm')}
+              status={cameraPerm}
+              statusLabel={formatPermLabel(cameraPerm)}
+              theme={theme}
+            />
+            <Divider style={styles.rowDivider} />
+            <PermissionRow
+              icon="folder-outline"
+              label={t('privacy.storagePerm')}
+              status={storagePerm}
+              statusLabel={formatPermLabel(storagePerm)}
+              theme={theme}
+            />
+            <Divider style={styles.rowDivider} />
+            <PermissionRow
+              icon="bell-ring-outline"
+              label={t('privacy.notificationsPerm')}
+              status={permStatus}
+              statusLabel={formatPermLabel(permStatus)}
+              theme={theme}
+            />
 
-        <Card style={styles.card} variant="outlined">
-          <SettingsRow
-            icon="camera-outline"
-            title={t('privacy.cameraPerm')}
-            subtitle={formatPermLabel(cameraPerm)}
-            theme={theme}
-          />
-          <Divider style={styles.divider} />
-          <SettingsRow
-            icon="folder-image"
-            title={t('privacy.storagePerm')}
-            subtitle={formatPermLabel(storagePerm)}
-            theme={theme}
-          />
-          <Divider style={styles.divider} />
-          <SettingsRow
-            icon="bell-outline"
-            title={t('privacy.notificationsPerm')}
-            subtitle={formatPermLabel(permStatus)}
-            theme={theme}
-          >
-            <AppButton
-              label={t('privacy.openSystemSettings')}
+            <TouchableOpacity
               onPress={() => Linking.openSettings()}
-              variant="outline"
-              icon="cog-outline"
-            />
-          </SettingsRow>
+              activeOpacity={0.8}
+              style={[
+                styles.pillActionBtn,
+                { backgroundColor: theme.custom.surfaceVariant, marginTop: Spacing.md },
+              ]}
+            >
+              <MaterialCommunityIcons
+                name="cog-outline"
+                size={18}
+                color={theme.colors.onSurface}
+              />
+              <Text style={[styles.pillActionText, { color: theme.colors.onSurface }]}>
+                {t('privacy.openSystemSettings')}
+              </Text>
+            </TouchableOpacity>
+          </View>
         </Card>
 
-        {/* ── Where Your Data Lives (Stage 11) ── */}
-        <SettingsGroupLabel label={t('privacy.sectionPrivacyInfo')} theme={theme} />
-
-        <Card style={styles.card} variant="outlined">
-          <SettingsRow
-            icon="shield-check-outline"
-            title={t('privacy.privacyExplainTitle')}
-            subtitle={t('privacy.privacyExplainBody')}
-            theme={theme}
-          />
-        </Card>
-
-        {/* ── Data & Storage ── */}
+        {/* ── Section 3: Data & Storage ── */}
         <SettingsGroupLabel label={t('settings.sectionData')} theme={theme} />
-
-        <Card style={styles.card} variant="outlined">
-          {/* Export My Data (.zip) */}
-          <SettingsRow
-            icon="folder-zip-outline"
-            title={t('privacy.exportZip')}
-            subtitle={t('privacy.exportZipDesc')}
-            theme={theme}
-          >
-            <AppButton
-              label={t('privacy.exportZip')}
+        <Card elevated style={styles.sectionCard}>
+          {/* Export My Data */}
+          <View style={styles.cardInnerPad}>
+            <View style={styles.featureRow}>
+              <View
+                style={[
+                  styles.squareIcon40,
+                  { backgroundColor: theme.colors.primaryContainer },
+                ]}
+              >
+                <MaterialCommunityIcons
+                  name="folder-zip-outline"
+                  size={20}
+                  color={theme.colors.primary}
+                />
+              </View>
+              <View style={styles.featureTextCol}>
+                <Text style={[styles.cardTitle, { color: theme.colors.onSurface }]}>
+                  {t('privacy.exportZip')}
+                </Text>
+                <Text style={[styles.cardDesc, { color: theme.custom.textSecondary }]}>
+                  {t('privacy.exportZipDesc')}
+                </Text>
+              </View>
+            </View>
+            <TouchableOpacity
               onPress={handleExportZip}
-              variant="primary"
-              loading={exporting}
               disabled={exporting || clearingData}
-              icon="export-variant"
-            />
-          </SettingsRow>
+              activeOpacity={0.85}
+              style={[
+                styles.pillActionBtn,
+                { backgroundColor: theme.colors.primary },
+                (exporting || clearingData) && styles.btnDisabled,
+              ]}
+            >
+              <MaterialCommunityIcons name="export-variant" size={18} color="#FFFFFF" />
+              <Text style={[styles.pillActionText, { color: '#FFFFFF' }]}>
+                {exporting ? t('common.loading') : t('privacy.exportZip')}
+              </Text>
+            </TouchableOpacity>
+          </View>
 
           <Divider style={styles.divider} />
 
           {/* Load Sample Data */}
-          <SettingsRow
-            icon="database-import-outline"
-            title={t('settings.loadSampleData')}
-            subtitle={t('settings.loadSampleDataDesc')}
-            theme={theme}
-          >
-            <AppButton
-              label={t('settings.loadSampleData')}
+          <View style={styles.cardInnerPad}>
+            <View style={styles.featureRow}>
+              <View
+                style={[
+                  styles.squareIcon40,
+                  { backgroundColor: theme.custom.surfaceVariant },
+                ]}
+              >
+                <MaterialCommunityIcons
+                  name="database-outline"
+                  size={20}
+                  color={theme.custom.textSecondary}
+                />
+              </View>
+              <View style={styles.featureTextCol}>
+                <Text style={[styles.cardTitle, { color: theme.colors.onSurface }]}>
+                  {t('settings.loadSampleData')}
+                </Text>
+                <Text style={[styles.cardDesc, { color: theme.custom.textSecondary }]}>
+                  {t('settings.loadSampleDataDesc')}
+                </Text>
+              </View>
+            </View>
+            <TouchableOpacity
               onPress={handleLoadSampleData}
-              variant="primary"
-              loading={loadingData}
               disabled={loadingData || clearingData}
-              icon="download-outline"
-            />
-          </SettingsRow>
+              activeOpacity={0.8}
+              style={[
+                styles.pillActionBtn,
+                { backgroundColor: theme.custom.surfaceVariant },
+                (loadingData || clearingData) && styles.btnDisabled,
+              ]}
+            >
+              <MaterialCommunityIcons
+                name="download-outline"
+                size={18}
+                color={theme.colors.onSurface}
+              />
+              <Text style={[styles.pillActionText, { color: theme.colors.onSurface }]}>
+                {loadingData ? t('common.loading') : t('settings.loadSampleData')}
+              </Text>
+            </TouchableOpacity>
+          </View>
 
           <Divider style={styles.divider} />
 
           {/* Clear All Data */}
-          <SettingsRow
-            icon="trash-can-outline"
-            title={t('settings.clearAllData')}
-            subtitle={t('settings.clearAllDataDesc')}
-            theme={theme}
-          >
-            <AppButton
-              label={t('settings.clearAllData')}
+          <View style={styles.cardInnerPad}>
+            <View style={styles.featureRow}>
+              <View
+                style={[
+                  styles.squareIcon40,
+                  { backgroundColor: theme.custom.statusDangerBg },
+                ]}
+              >
+                <MaterialCommunityIcons
+                  name="delete-forever-outline"
+                  size={20}
+                  color={theme.custom.statusDanger}
+                />
+              </View>
+              <View style={styles.featureTextCol}>
+                <Text style={[styles.cardTitle, { color: theme.colors.onSurface }]}>
+                  {t('settings.clearAllData')}
+                </Text>
+                <Text style={[styles.cardDesc, { color: theme.custom.textSecondary }]}>
+                  {t('settings.clearAllDataDesc')}
+                </Text>
+              </View>
+            </View>
+            <TouchableOpacity
               onPress={handleClearData}
-              variant="danger"
-              loading={clearingData}
               disabled={loadingData || clearingData}
-              icon="delete-outline"
-            />
-          </SettingsRow>
+              activeOpacity={0.85}
+              style={[
+                styles.pillActionBtn,
+                { backgroundColor: theme.custom.statusDanger },
+                (loadingData || clearingData) && styles.btnDisabled,
+              ]}
+            >
+              <MaterialCommunityIcons name="trash-can-outline" size={18} color="#FFFFFF" />
+              <Text style={[styles.pillActionText, { color: '#FFFFFF' }]}>
+                {t('settings.clearAllData')}
+              </Text>
+            </TouchableOpacity>
+          </View>
         </Card>
 
-        {/* ── Notifications & Reminders (Stage 3) ── */}
+        {/* ── Section 4: Notifications & Reminders ── */}
         <SettingsGroupLabel label={t('settings.sectionNotifications')} theme={theme} />
-
-        <Card style={styles.card} variant="outlined">
-          {/* Permission Status */}
-          <SettingsRow
-            icon="bell-ring-outline"
-            title={t('settings.notificationPermission')}
-            subtitle={
-              permStatus === 'granted'
-                ? t('settings.permissionGranted')
-                : permStatus === 'denied'
-                ? t('settings.permissionDenied')
-                : t('settings.permissionUndetermined')
-            }
-            theme={theme}
-          >
+        <Card elevated style={styles.sectionCard}>
+          <View style={styles.cardInnerPad}>
+            <PermissionRow
+              icon="bell-outline"
+              label={t('settings.notificationPermission')}
+              status={permStatus}
+              statusLabel={
+                permStatus === 'granted'
+                  ? t('settings.permissionGranted')
+                  : permStatus === 'denied'
+                  ? t('settings.permissionDenied')
+                  : t('settings.permissionUndetermined')
+              }
+              theme={theme}
+            />
             {permStatus !== 'granted' && (
-              <AppButton
-                label={t('reminders.permissionEnable')}
+              <TouchableOpacity
                 onPress={handleRequestPermission}
-                variant="primary"
-                icon="bell-check-outline"
-              />
+                activeOpacity={0.85}
+                style={[
+                  styles.pillActionBtn,
+                  { backgroundColor: theme.colors.primary, marginTop: Spacing.md },
+                ]}
+              >
+                <MaterialCommunityIcons name="bell-check-outline" size={18} color="#FFFFFF" />
+                <Text style={[styles.pillActionText, { color: '#FFFFFF' }]}>
+                  {t('reminders.permissionEnable')}
+                </Text>
+              </TouchableOpacity>
             )}
-          </SettingsRow>
+          </View>
 
           <Divider style={styles.divider} />
 
-          {/* Quick Notification Test (60 sec & 10 sec) */}
-          <View style={styles.testSection}>
-            <View style={styles.rowHeader}>
-              <MaterialCommunityIcons
-                name="timer-outline"
-                size={22}
-                color={theme.custom.textSecondary}
-                style={styles.rowIcon}
-              />
+          {/* Test Notification */}
+          <View style={styles.cardInnerPad}>
+            <View style={styles.inlineIconTitle}>
+              <View
+                style={[
+                  styles.squareIcon36,
+                  { backgroundColor: theme.colors.primaryContainer },
+                ]}
+              >
+                <MaterialCommunityIcons
+                  name="timer-outline"
+                  size={18}
+                  color={theme.colors.primary}
+                />
+              </View>
               <Text style={[styles.rowTitle, { color: theme.colors.onSurface }]}>
                 {t('settings.testNotification')}
               </Text>
             </View>
-            <View style={styles.testBtnRow}>
-              <AppButton
-                label={t('settings.testNotification')}
-                onPress={() => handleTestNotification(60)}
-                variant="outline"
-                disabled={schedulingTest}
-                icon="bell-outline"
-                style={{ flex: 1 }}
-              />
-              <AppButton
-                label={t('settings.testNotification10s')}
+            <View style={[styles.twoBtnRow, { marginTop: Spacing.md }]}>
+              <TouchableOpacity
                 onPress={() => handleTestNotification(10)}
-                variant="outline"
                 disabled={schedulingTest}
-                icon="timer-sand"
-                style={{ flex: 1 }}
-              />
+                activeOpacity={0.8}
+                style={[
+                  styles.pillActionBtn,
+                  { backgroundColor: theme.custom.surfaceVariant, flex: 1 },
+                ]}
+              >
+                <MaterialCommunityIcons
+                  name="bell-ring-outline"
+                  size={17}
+                  color={theme.colors.onSurface}
+                />
+                <Text style={[styles.pillActionText, { color: theme.colors.onSurface }]}>
+                  {t('settings.sendNow')}
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => handleTestNotification(60)}
+                disabled={schedulingTest}
+                activeOpacity={0.8}
+                style={[
+                  styles.pillActionBtn,
+                  { backgroundColor: theme.custom.surfaceVariant, flex: 1 },
+                ]}
+              >
+                <MaterialCommunityIcons
+                  name="timer-sand"
+                  size={17}
+                  color={theme.colors.onSurface}
+                />
+                <Text style={[styles.pillActionText, { color: theme.colors.onSurface }]}>
+                  {t('settings.inOneMin')}
+                </Text>
+              </TouchableOpacity>
             </View>
           </View>
 
           <Divider style={styles.divider} />
 
-          {/* Battery Optimisation Guide */}
-          <SettingsRow
-            icon="battery-charging-wireless"
-            title={t('settings.batteryGuide')}
-            subtitle={t('settings.batteryGuideDesc')}
-            theme={theme}
-          >
-            <AppButton
-              label={t('common.select')}
+          {/* Android Battery Optimisation Guide */}
+          <View style={styles.cardInnerPad}>
+            <View style={styles.featureRow}>
+              <View
+                style={[
+                  styles.squareIcon36,
+                  { backgroundColor: theme.custom.statusWarningBg },
+                ]}
+              >
+                <MaterialCommunityIcons
+                  name="battery-charging-wireless"
+                  size={18}
+                  color={theme.custom.statusWarning}
+                />
+              </View>
+              <View style={styles.featureTextCol}>
+                <Text style={[styles.rowTitle, { color: theme.colors.onSurface }]}>
+                  {t('settings.batteryGuide')}
+                </Text>
+                <Text style={[styles.cardDesc, { color: theme.custom.textSecondary }]}>
+                  {t('settings.batteryGuideDesc')}
+                </Text>
+              </View>
+            </View>
+            <TouchableOpacity
               onPress={() => setBatteryHelpVisible(true)}
-              variant="outline"
-              icon="information-outline"
-            />
-          </SettingsRow>
-        </Card>
-
-        {/* ── Appearance ── */}
-        <SettingsGroupLabel label={t('settings.sectionAppearance')} theme={theme} />
-
-        <Card style={styles.card} variant="outlined">
-          <View style={styles.rowHeader}>
-            <MaterialCommunityIcons
-              name="theme-light-dark"
-              size={22}
-              color={theme.custom.textSecondary}
-              style={styles.rowIcon}
-            />
-            <Text style={[styles.rowTitle, { color: theme.colors.onSurface }]}>
-              {t('settings.theme')}
-            </Text>
-          </View>
-
-          <RadioButton.Group
-            onValueChange={(val) => setTheme(val as 'system' | 'light' | 'dark')}
-            value={themePreference}
-          >
-            {[
-              { value: 'system', label: t('settings.themeSystem') },
-              { value: 'light',  label: t('settings.themeLight') },
-              { value: 'dark',   label: t('settings.themeDark') },
-            ].map((opt) => (
-              <RadioButton.Item
-                key={opt.value}
-                value={opt.value}
-                label={opt.label}
-                style={styles.radioItem}
-                labelStyle={{ color: theme.colors.onSurface }}
+              activeOpacity={0.8}
+              style={[
+                styles.pillActionBtn,
+                { backgroundColor: theme.custom.surfaceVariant },
+              ]}
+            >
+              <MaterialCommunityIcons
+                name="information-outline"
+                size={18}
+                color={theme.colors.onSurface}
               />
-            ))}
-          </RadioButton.Group>
+              <Text style={[styles.pillActionText, { color: theme.colors.onSurface }]}>
+                {t('settings.selectDeviceGuide')}
+              </Text>
+            </TouchableOpacity>
+          </View>
         </Card>
 
-        {/* ── Notification Defaults (Stage 12) ── */}
-        <SettingsGroupLabel label={t('preferences.sectionNotificationDefaults')} theme={theme} />
+        {/* ── Section 5: Appearance ── */}
+        <SettingsGroupLabel label={t('settings.sectionAppearance')} theme={theme} />
+        <Card elevated style={styles.sectionCard}>
+          <View style={styles.cardInnerPad}>
+            <View style={[styles.inlineIconTitle, { marginBottom: Spacing.sm }]}>
+              <View
+                style={[
+                  styles.squareIcon36,
+                  { backgroundColor: theme.colors.primaryContainer },
+                ]}
+              >
+                <MaterialCommunityIcons
+                  name="contrast-circle"
+                  size={18}
+                  color={theme.colors.primary}
+                />
+              </View>
+              <Text style={[styles.rowTitle, { color: theme.colors.onSurface }]}>
+                {t('settings.theme')}
+              </Text>
+            </View>
 
-        <Card style={styles.card} variant="outlined">
-          <View style={styles.timeoutBox}>
-            <Text style={[styles.rowTitle, { color: theme.colors.onSurface, marginBottom: Spacing.xs }]}>
+            <RadioButton.Group
+              onValueChange={(val) => setTheme(val as 'system' | 'light' | 'dark')}
+              value={themePreference}
+            >
+              {[
+                { value: 'system', label: t('settings.themeSystem') },
+                { value: 'light', label: t('settings.themeLight') },
+                { value: 'dark', label: t('settings.themeDark') },
+              ].map((opt, idx) => (
+                <React.Fragment key={opt.value}>
+                  {idx > 0 && <Divider style={styles.rowDividerCompact} />}
+                  <RadioButton.Item
+                    value={opt.value}
+                    label={opt.label}
+                    style={styles.radioItem}
+                    labelStyle={{
+                      color: theme.colors.onSurface,
+                      fontFamily: FontFamily.semiBold,
+                      fontSize: 13,
+                    }}
+                  />
+                </React.Fragment>
+              ))}
+            </RadioButton.Group>
+          </View>
+        </Card>
+
+        {/* ── Section 6: Notification Defaults ── */}
+        <SettingsGroupLabel label={t('preferences.sectionNotificationDefaults')} theme={theme} />
+        <Card elevated style={styles.sectionCard}>
+          <View style={styles.cardInnerPad}>
+            <Text style={[styles.rowTitle, { color: theme.colors.onSurface, marginBottom: Spacing.md }]}>
               {t('preferences.defaultTime')}
             </Text>
-            <View style={styles.timeoutRow}>
-              {['08:00', '09:00', '10:00', '18:00'].map((tm) => (
-                <Chip
-                  key={tm}
-                  selected={defaultNotificationTime === tm}
-                  onPress={() => setDefaultNotificationTime(tm)}
-                  compact
-                >
-                  {tm}
-                </Chip>
-              ))}
+            <View style={styles.fourColGrid}>
+              {['08:00', '09:00', '10:00', '18:00'].map((tm) => {
+                const selected = defaultNotificationTime === tm;
+                return (
+                  <TouchableOpacity
+                    key={tm}
+                    onPress={() => setDefaultNotificationTime(tm)}
+                    activeOpacity={0.8}
+                    style={[
+                      styles.gridChip,
+                      {
+                        backgroundColor: selected
+                          ? theme.colors.primaryContainer
+                          : theme.custom.surfaceVariant,
+                      },
+                    ]}
+                  >
+                    {selected && (
+                      <MaterialCommunityIcons
+                        name="check"
+                        size={14}
+                        color={theme.colors.primary}
+                      />
+                    )}
+                    <Text
+                      style={[
+                        styles.gridChipText,
+                        {
+                          color: selected
+                            ? theme.colors.primary
+                            : theme.custom.textSecondary,
+                        },
+                      ]}
+                    >
+                      {tm}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
             </View>
           </View>
 
           <Divider style={styles.divider} />
 
-          <View style={styles.timeoutBox}>
-            <Text style={[styles.rowTitle, { color: theme.colors.onSurface, marginBottom: Spacing.xs }]}>
+          <View style={styles.cardInnerPad}>
+            <Text style={[styles.rowTitle, { color: theme.colors.onSurface, marginBottom: Spacing.md }]}>
               {t('preferences.defaultOffsets')}
             </Text>
-            <View style={styles.timeoutRow}>
+            <View style={styles.twoColGrid}>
               {[60, 30, 14, 7, 3, 1].map((days) => {
                 const active = defaultAlertOffsets.includes(days);
                 return (
-                  <Chip
+                  <TouchableOpacity
                     key={days}
-                    selected={active}
                     onPress={() => {
                       const next = active
                         ? defaultAlertOffsets.filter((d) => d !== days)
                         : [...defaultAlertOffsets, days].sort((a, b) => b - a);
                       if (next.length > 0) setDefaultAlertOffsets(next);
                     }}
-                    compact
+                    activeOpacity={0.8}
+                    style={[
+                      styles.twoColChip,
+                      {
+                        backgroundColor: active
+                          ? theme.colors.primaryContainer
+                          : theme.custom.surfaceVariant,
+                      },
+                    ]}
                   >
-                    {t('reminders.offsetDays', { count: days })}
-                  </Chip>
+                    {active && (
+                      <MaterialCommunityIcons
+                        name="check"
+                        size={15}
+                        color={theme.colors.primary}
+                      />
+                    )}
+                    <Text
+                      style={[
+                        styles.gridChipText,
+                        {
+                          color: active
+                            ? theme.colors.primary
+                            : theme.custom.textSecondary,
+                        },
+                      ]}
+                    >
+                      {t('reminders.offsetDays', { count: days })}
+                    </Text>
+                  </TouchableOpacity>
                 );
               })}
             </View>
           </View>
         </Card>
 
-        {/* ── Language (Stage 12) ── */}
+        {/* ── Section 7: Language ── */}
         <SettingsGroupLabel label={t('preferences.sectionLanguage')} theme={theme} />
-
-        <Card style={styles.card} variant="outlined">
-          <RadioButton.Group
-            onValueChange={(val) => setLanguage(val as 'en' | 'ta')}
-            value={language}
-          >
-            <RadioButton.Item
-              value="en"
-              label={t('preferences.english')}
-              style={styles.radioItem}
-              labelStyle={{ color: theme.colors.onSurface }}
-            />
-            <RadioButton.Item
-              value="ta"
-              label={t('preferences.tamil')}
-              style={styles.radioItem}
-              labelStyle={{ color: theme.colors.onSurface }}
-            />
-          </RadioButton.Group>
+        <Card elevated style={styles.sectionCard}>
+          <View style={styles.cardInnerPad}>
+            <RadioButton.Group
+              onValueChange={(val) => setLanguage(val as 'en' | 'ta')}
+              value={language}
+            >
+              <RadioButton.Item
+                value="en"
+                label={t('preferences.english')}
+                style={styles.radioItem}
+                labelStyle={{
+                  color: theme.colors.onSurface,
+                  fontFamily: FontFamily.semiBold,
+                  fontSize: 13,
+                }}
+              />
+              <Divider style={styles.rowDividerCompact} />
+              <RadioButton.Item
+                value="ta"
+                label={t('preferences.tamil')}
+                style={styles.radioItem}
+                labelStyle={{
+                  color: theme.colors.onSurface,
+                  fontFamily: FontFamily.semiBold,
+                  fontSize: 13,
+                }}
+              />
+            </RadioButton.Group>
+          </View>
         </Card>
 
-        {/* ── About ── */}
+        {/* ── Section 8: About ── */}
         <SettingsGroupLabel label={t('settings.sectionAbout')} theme={theme} />
+        <Card elevated style={styles.sectionCard}>
+          <View style={styles.cardInnerPad}>
+            <View style={[styles.featureRow, { marginBottom: 0 }]}>
+              <View
+                style={[
+                  styles.squareIcon40,
+                  { backgroundColor: theme.colors.primaryContainer },
+                ]}
+              >
+                <MaterialCommunityIcons
+                  name="shield-lock-outline"
+                  size={20}
+                  color={theme.colors.primary}
+                />
+              </View>
+              <View style={styles.featureTextCol}>
+                <Text style={[styles.cardTitle, { color: theme.colors.onSurface }]}>
+                  {t('settings.about')}
+                </Text>
+                <Text style={[styles.cardDesc, { color: theme.custom.textSecondary }]}>
+                  {t('settings.aboutDesc')}
+                </Text>
+              </View>
+            </View>
+          </View>
 
-        <Card style={styles.card} variant="outlined">
-          <SettingsRow
-            icon="shield-lock-outline"
-            title={t('settings.about')}
-            subtitle={t('settings.aboutDesc')}
-            theme={theme}
-          />
           <Divider style={styles.divider} />
-          <SettingsRow
-            icon="hand-wave-outline"
-            title={t('preferences.replayOnboarding')}
-            subtitle={t('preferences.replayOnboardingDesc')}
-            theme={theme}
-          >
-            <AppButton
-              label={t('preferences.replayOnboarding')}
+
+          <View style={styles.cardInnerPad}>
+            <View style={styles.featureRow}>
+              <View
+                style={[
+                  styles.squareIcon40,
+                  { backgroundColor: theme.custom.surfaceVariant },
+                ]}
+              >
+                <MaterialCommunityIcons
+                  name="hand-wave-outline"
+                  size={20}
+                  color={theme.custom.textSecondary}
+                />
+              </View>
+              <View style={styles.featureTextCol}>
+                <Text style={[styles.cardTitle, { color: theme.colors.onSurface }]}>
+                  {t('preferences.replayOnboarding')}
+                </Text>
+                <Text style={[styles.cardDesc, { color: theme.custom.textSecondary }]}>
+                  {t('preferences.replayOnboardingDesc')}
+                </Text>
+              </View>
+            </View>
+            <TouchableOpacity
               onPress={() => setHasCompletedOnboarding(false)}
-              variant="outline"
-              icon="play-circle-outline"
-            />
-          </SettingsRow>
+              activeOpacity={0.8}
+              style={[
+                styles.pillActionBtn,
+                { backgroundColor: theme.custom.surfaceVariant },
+              ]}
+            >
+              <MaterialCommunityIcons
+                name="play-circle-outline"
+                size={18}
+                color={theme.colors.onSurface}
+              />
+              <Text style={[styles.pillActionText, { color: theme.colors.onSurface }]}>
+                {t('preferences.replayOnboarding')}
+              </Text>
+            </TouchableOpacity>
+          </View>
+
           <Divider style={styles.divider} />
-          <SettingsRow
-            icon="information-outline"
-            title={t('settings.appVersion')}
-            subtitle={APP_CONFIG.version}
-            theme={theme}
-          />
+
+          <View style={styles.versionRow}>
+            <View style={styles.inlineIconTitle}>
+              <View
+                style={[
+                  styles.squareIcon36,
+                  { backgroundColor: theme.custom.surfaceVariant },
+                ]}
+              >
+                <MaterialCommunityIcons
+                  name="information-outline"
+                  size={18}
+                  color={theme.custom.textSecondary}
+                />
+              </View>
+              <Text style={[styles.rowTitle, { color: theme.colors.onSurface }]}>
+                {t('settings.appVersion')}
+              </Text>
+            </View>
+            <Text style={[styles.versionText, { color: theme.custom.textSecondary }]}>
+              {APP_CONFIG.version}
+            </Text>
+          </View>
         </Card>
       </ScrollView>
 
@@ -651,7 +1021,11 @@ export default function SettingsScreen() {
         visible={snack.visible}
         onDismiss={() => setSnack((s) => ({ ...s, visible: false }))}
         duration={3000}
-        style={{ backgroundColor: snack.isError ? theme.colors.error : '#323232' }}
+        wrapperStyle={{ bottom: 96, zIndex: 100 }}
+        style={{
+          backgroundColor: snack.isError ? theme.colors.error : '#0F172A',
+          borderRadius: 12,
+        }}
       >
         <Text style={{ color: '#fff' }}>{snack.message}</Text>
       </Snackbar>
@@ -733,42 +1107,69 @@ function SettingsGroupLabel({
   theme: ReturnType<typeof useAppTheme>;
 }) {
   return (
-    <Text style={[styles.groupLabel, { color: theme.colors.primary }]}>{label}</Text>
+    <Text style={[styles.groupLabel, { color: theme.custom.textSecondary }]}>
+      {label}
+    </Text>
   );
 }
 
-function SettingsRow({
+function PermissionRow({
   icon,
-  title,
-  subtitle,
+  label,
+  status,
+  statusLabel,
   theme,
-  children,
 }: {
   icon: string;
-  title: string;
-  subtitle?: string;
+  label: string;
+  status: PermissionStatus;
+  statusLabel: string;
   theme: ReturnType<typeof useAppTheme>;
-  children?: React.ReactNode;
 }) {
+  const isGranted = status === 'granted';
   return (
-    <View style={styles.settingsRow}>
-      <View style={styles.rowHeader}>
-        <MaterialCommunityIcons
-          name={icon as any}
-          size={22}
-          color={theme.custom.textSecondary}
-          style={styles.rowIcon}
-        />
-        <View style={styles.rowText}>
-          <Text style={[styles.rowTitle, { color: theme.colors.onSurface }]}>{title}</Text>
-          {subtitle ? (
-            <Text style={[styles.rowSubtitle, { color: theme.custom.textSecondary }]}>
-              {subtitle}
-            </Text>
-          ) : null}
+    <View style={styles.permRow}>
+      <View style={styles.inlineIconTitle}>
+        <View
+          style={[
+            styles.squareIcon36,
+            { backgroundColor: theme.colors.primaryContainer },
+          ]}
+        >
+          <MaterialCommunityIcons
+            name={icon as any}
+            size={18}
+            color={theme.colors.primary}
+          />
         </View>
+        <Text style={[styles.rowTitle, { color: theme.colors.onSurface }]}>{label}</Text>
       </View>
-      {children ? <View style={styles.rowAction}>{children}</View> : null}
+      <View
+        style={[
+          styles.permBadge,
+          {
+            backgroundColor: isGranted
+              ? theme.custom.statusActiveBg
+              : theme.custom.statusWarningBg,
+          },
+        ]}
+      >
+        <MaterialCommunityIcons
+          name={isGranted ? 'check-circle' : 'alert'}
+          size={14}
+          color={isGranted ? theme.custom.statusActive : theme.custom.statusWarning}
+        />
+        <Text
+          style={[
+            styles.permBadgeText,
+            {
+              color: isGranted ? theme.custom.statusActive : theme.custom.statusWarning,
+            },
+          ]}
+        >
+          {statusLabel}
+        </Text>
+      </View>
     </View>
   );
 }
@@ -778,85 +1179,277 @@ function SettingsRow({
 const styles = StyleSheet.create({
   safe: { flex: 1 },
   scroll: {
-    paddingHorizontal: Spacing.lg,
-    paddingBottom: Spacing.xxxl,
+    paddingHorizontal: Spacing.xl,
+    paddingBottom: 112,
   },
-  card: {
-    marginBottom: Spacing.lg,
-    padding: 0,
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingTop: Spacing.lg,
+    paddingBottom: Spacing.md,
+    gap: Spacing.md,
+  },
+  headerTextCol: {
+    flex: 1,
+  },
+  headerTitle: {
+    fontFamily: FontFamily.extraBold,
+    fontSize: 26,
+    fontWeight: '800',
+    lineHeight: 32,
+    letterSpacing: -0.4,
+  },
+  headerSubtitle: {
+    fontFamily: FontFamily.medium,
+    fontSize: 13,
+    fontWeight: '500',
+    marginTop: 2,
+  },
+  headerBadge: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  bannerShadowWrap: {
+    borderRadius: Radius.xl,
+    marginBottom: Spacing.sm,
+    shadowColor: '#1D4ED8',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.22,
+    shadowRadius: 18,
+    elevation: 5,
+  },
+  privacyBanner: {
+    borderRadius: Radius.xl,
+    padding: Spacing.lg,
     overflow: 'hidden',
+    position: 'relative',
+  },
+  bannerCircle: {
+    position: 'absolute',
+    right: -28,
+    top: -28,
+    width: 140,
+    height: 140,
+    borderRadius: 70,
+    backgroundColor: 'rgba(255,255,255,0.1)',
+  },
+  bannerRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: Spacing.md,
+  },
+  bannerIconCircle: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  bannerTextCol: {
+    flex: 1,
+    gap: 3,
+  },
+  bannerTitle: {
+    fontFamily: FontFamily.bold,
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  bannerBody: {
+    fontFamily: FontFamily.medium,
+    fontSize: 12,
+    fontWeight: '500',
+    lineHeight: 17,
+    color: 'rgba(255,255,255,0.94)',
   },
   groupLabel: {
-    ...Typography.labelLarge,
-    letterSpacing: 0.5,
+    fontFamily: FontFamily.bold,
+    fontSize: 12,
+    fontWeight: '700',
+    letterSpacing: 0.8,
     textTransform: 'uppercase',
     marginTop: Spacing.xl,
     marginBottom: Spacing.sm,
-    marginLeft: Spacing.xs,
+    marginLeft: 4,
+  },
+  sectionCard: {
+    padding: 0,
+    borderRadius: Radius.lg,
+    overflow: 'hidden',
+  },
+  cardInnerPad: {
+    padding: Spacing.lg,
+  },
+  featureRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: Spacing.md,
+    marginBottom: Spacing.md,
+  },
+  featureTextCol: {
+    flex: 1,
+    gap: 2,
+  },
+  circleIcon44: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  squareIcon40: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  squareIcon36: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cardTitle: {
+    fontFamily: FontFamily.bold,
+    fontSize: 15,
+    fontWeight: '700',
+    lineHeight: 20,
+  },
+  cardDesc: {
+    fontFamily: FontFamily.medium,
+    fontSize: 13,
+    fontWeight: '500',
+    lineHeight: 18,
+  },
+  rowTitle: {
+    fontFamily: FontFamily.bold,
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  pillActionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 11,
+    paddingHorizontal: Spacing.lg,
+    borderRadius: 12,
+  },
+  pillActionText: {
+    fontFamily: FontFamily.bold,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  btnDisabled: {
+    opacity: 0.6,
+  },
+  twoBtnRow: {
+    flexDirection: 'row',
+    gap: 10,
   },
   divider: {
     marginHorizontal: Spacing.lg,
   },
-  settingsRow: {
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.md,
+  rowDivider: {
+    marginVertical: Spacing.md,
   },
-  rowHeader: {
+  rowDividerCompact: {
+    marginVertical: 2,
+  },
+  permRow: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    marginBottom: Spacing.sm,
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.sm,
   },
-  rowIcon: {
-    marginRight: Spacing.md,
-    marginTop: 2,
-  },
-  rowText: {
+  inlineIconTitle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
     flex: 1,
   },
-  rowTitle: {
-    ...Typography.titleLarge,
-    marginBottom: 2,
-  },
-  rowSubtitle: {
-    ...Typography.bodySmall,
-  },
-  rowAction: {
-    marginTop: Spacing.sm,
-  },
-  radioItem: {
-    paddingVertical: Spacing.xs,
-  },
-  comingSoon: {
-    ...Typography.bodySmall,
-    textAlign: 'center',
-    marginTop: Spacing.xl,
-    fontStyle: 'italic',
-  },
-  testSection: {
-    padding: Spacing.md,
-  },
-  testBtnRow: {
+  permBadge: {
     flexDirection: 'row',
-    gap: Spacing.sm,
-    marginTop: Spacing.xs,
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: Radius.full,
+  },
+  permBadgeText: {
+    fontFamily: FontFamily.bold,
+    fontSize: 12,
+    fontWeight: '700',
   },
   switchRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: Spacing.md,
-  },
-  timeoutBox: {
-    padding: Spacing.md,
+    padding: Spacing.lg,
   },
   timeoutRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: Spacing.xs,
   },
+  radioItem: {
+    paddingVertical: 2,
+    paddingHorizontal: 0,
+  },
+  fourColGrid: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  gridChip: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    paddingVertical: 9,
+    borderRadius: 12,
+  },
+  twoColGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  twoColChip: {
+    width: '48.5%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    paddingVertical: 9,
+    paddingHorizontal: 10,
+    borderRadius: 12,
+  },
+  gridChipText: {
+    fontFamily: FontFamily.bold,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  versionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: Spacing.lg,
+  },
+  versionText: {
+    fontFamily: FontFamily.bold,
+    fontSize: 13,
+    fontWeight: '700',
+  },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.55)',
+    backgroundColor: 'rgba(15, 23, 42, 0.55)',
     justifyContent: 'center',
     alignItems: 'center',
     padding: Spacing.lg,
