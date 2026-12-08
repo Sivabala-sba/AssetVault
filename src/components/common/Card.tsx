@@ -37,10 +37,10 @@ export function Card({
       : {}),
     ...(elevated
       ? {
-          shadowColor: '#000',
-          shadowOffset: { width: 0, height: 2 },
-          shadowOpacity: 0.08,
-          shadowRadius: 6,
+          shadowColor: '#0F172A',
+          shadowOffset: { width: 0, height: 6 },
+          shadowOpacity: theme.dark ? 0.28 : 0.05,
+          shadowRadius: 16,
           elevation: Elevation.low,
         }
       : {}),

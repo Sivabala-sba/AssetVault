@@ -1,9 +1,35 @@
-import { MD3LightTheme, MD3DarkTheme } from 'react-native-paper';
-import { Palette } from './tokens';
+import { MD3LightTheme, MD3DarkTheme, configureFonts } from 'react-native-paper';
+import { Palette, FontFamily } from './tokens';
+
+const baseFontConfig = {
+  fontFamily: FontFamily.regular,
+};
+
+const appFonts = configureFonts({
+  config: {
+    ...baseFontConfig,
+    displayLarge: { ...MD3LightTheme.fonts.displayLarge, fontFamily: FontFamily.extraBold },
+    displayMedium: { ...MD3LightTheme.fonts.displayMedium, fontFamily: FontFamily.extraBold },
+    headlineLarge: { ...MD3LightTheme.fonts.headlineLarge, fontFamily: FontFamily.bold },
+    headlineMedium: { ...MD3LightTheme.fonts.headlineMedium, fontFamily: FontFamily.bold },
+    headlineSmall: { ...MD3LightTheme.fonts.headlineSmall, fontFamily: FontFamily.bold },
+    titleLarge: { ...MD3LightTheme.fonts.titleLarge, fontFamily: FontFamily.semiBold },
+    titleMedium: { ...MD3LightTheme.fonts.titleMedium, fontFamily: FontFamily.bold },
+    titleSmall: { ...MD3LightTheme.fonts.titleSmall, fontFamily: FontFamily.semiBold },
+    bodyLarge: { ...MD3LightTheme.fonts.bodyLarge, fontFamily: FontFamily.regular },
+    bodyMedium: { ...MD3LightTheme.fonts.bodyMedium, fontFamily: FontFamily.medium },
+    bodySmall: { ...MD3LightTheme.fonts.bodySmall, fontFamily: FontFamily.medium },
+    labelLarge: { ...MD3LightTheme.fonts.labelLarge, fontFamily: FontFamily.semiBold },
+    labelMedium: { ...MD3LightTheme.fonts.labelMedium, fontFamily: FontFamily.semiBold },
+    labelSmall: { ...MD3LightTheme.fonts.labelSmall, fontFamily: FontFamily.bold },
+  },
+});
 
 // ─── Light Theme ──────────────────────────────────────────────────────────────
 export const LightTheme = {
   ...MD3LightTheme,
+  fonts: appFonts,
+  roundness: 16,
   colors: {
     ...MD3LightTheme.colors,
     primary:          Palette.primaryBlue,
@@ -37,11 +63,13 @@ export const LightTheme = {
 // ─── Dark Theme ───────────────────────────────────────────────────────────────
 export const DarkTheme = {
   ...MD3DarkTheme,
+  fonts: appFonts,
+  roundness: 16,
   colors: {
     ...MD3DarkTheme.colors,
-    primary:          Palette.primaryBlue,
-    primaryContainer: '#1A3A6E',
-    secondary:        '#90B4F3',
+    primary:          '#60A5FA',
+    primaryContainer: '#1E3A8A',
+    secondary:        '#93C5FD',
     background:       Palette.backgroundDark,
     surface:          Palette.surfaceDark,
     surfaceVariant:   Palette.surfaceVariantDark,

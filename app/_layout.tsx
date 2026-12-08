@@ -17,12 +17,27 @@ import {
 } from '../src/services/security';
 import { AppLockScreen } from '../src/components/security/AppLockScreen';
 import { OnboardingModal } from '../src/components/onboarding/OnboardingModal';
+import {
+  useFonts,
+  PlusJakartaSans_400Regular,
+  PlusJakartaSans_500Medium,
+  PlusJakartaSans_600SemiBold,
+  PlusJakartaSans_700Bold,
+  PlusJakartaSans_800ExtraBold,
+} from '@expo-google-fonts/plus-jakarta-sans';
 import '../src/i18n';
 
 // Keep splash screen up while we initialise
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
+  const [fontsLoaded] = useFonts({
+    PlusJakartaSans_400Regular,
+    PlusJakartaSans_500Medium,
+    PlusJakartaSans_600SemiBold,
+    PlusJakartaSans_700Bold,
+    PlusJakartaSans_800ExtraBold,
+  });
   const router = useRouter();
   const systemColorScheme = useColorScheme();
   const themePreference = useSettingsStore((s) => s.themePreference);

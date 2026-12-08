@@ -1,58 +1,72 @@
-// ─── Colour Tokens ───────────────────────────────────────────────────────────
+// ─── Colour Tokens (Stitch Redesigned) ───────────────────────────────────────
 //
-// Primary:  Blue  (#1A73E8) — calm, trustworthy, Google-familiar
-// Status colours follow a universal traffic-light model:
-//   Active      → green  (#1E8E3E / #34A853)
-//   ExpiringSoon → amber  (#E37400 / #F9AB00)
-//   Expired     → red    (#C5221F / #EA4335)
-// Neutral surfaces use a warm off-white / dark-grey palette.
+// Primary:  Royal Blue (#1D4ED8) with Hero Gradient (#1E40AF → #1D4ED8 → #0284C7)
+// Surfaces: Cool Ice Slate (#F4F7FB) ground with crisp White (#FFFFFF) cards
+// Status colours:
+//   Active       → green  (#15803D / #DCFCE7)
+//   ExpiringSoon → amber  (#B45309 / #FEF3C7)
+//   Expired      → red    (#B91C1C / #FEE2E2)
+
+export const FontFamily = {
+  regular: 'PlusJakartaSans_400Regular',
+  medium: 'PlusJakartaSans_500Medium',
+  semiBold: 'PlusJakartaSans_600SemiBold',
+  bold: 'PlusJakartaSans_700Bold',
+  extraBold: 'PlusJakartaSans_800ExtraBold',
+} as const;
 
 export const Palette = {
   // Brand
-  primaryBlue: '#1A73E8',
-  primaryBlueDark: '#1557B0',
-  primaryBlueLight: '#D2E3FC',
+  primaryBlue: '#1D4ED8',
+  primaryBlueDark: '#1E40AF',
+  primaryBlueLight: '#EBF3FF',
+  heroGradient: ['#1E40AF', '#1D4ED8', '#0284C7'] as const,
+  urgentCoralGradient: ['#FFB3A7', '#FF8A78'] as const,
+  urgentAmberGradient: ['#FFD685', '#F5A623'] as const,
 
   // Status – active/healthy (green)
-  statusActive: '#1E8E3E',
-  statusActiveBg: '#E6F4EA',
-  statusActiveDark: '#34A853',
-  statusActiveBgDark: '#1A3326',
+  statusActive: '#15803D',
+  statusActiveBg: '#DCFCE7',
+  statusActiveDark: '#4ADE80',
+  statusActiveBgDark: '#143322',
 
   // Status – expiring soon (amber)
-  statusWarning: '#E37400',
-  statusWarningBg: '#FEF7E0',
-  statusWarningDark: '#F9AB00',
-  statusWarningBgDark: '#3D2E00',
+  statusWarning: '#B45309',
+  statusWarningBg: '#FEF3C7',
+  statusWarningDark: '#FBBF24',
+  statusWarningBgDark: '#3B2806',
 
   // Status – expired / overdue (red)
-  statusDanger: '#C5221F',
-  statusDangerBg: '#FCE8E6',
-  statusDangerDark: '#EA4335',
-  statusDangerBgDark: '#3B1310',
+  statusDanger: '#B91C1C',
+  statusDangerBg: '#FEE2E2',
+  statusDangerDark: '#F87171',
+  statusDangerBgDark: '#3D1515',
 
-  // Neutrals – Light mode
+  // Neutrals – Light mode (Stitch Cool Ice Slate)
   white: '#FFFFFF',
-  background: '#F8F9FA',
+  background: '#F4F7FB',
   surface: '#FFFFFF',
-  surfaceVariant: '#F1F3F4',
-  border: '#DADCE0',
-  textPrimary: '#202124',
-  textSecondary: '#5F6368',
-  textDisabled: '#9AA0A6',
+  surfaceVariant: '#EEF2F6',
+  border: '#E2E8F0',
+  textPrimary: '#0F172A',
+  textSecondary: '#475569',
+  textMuted: '#334155',
+  textDisabled: '#94A3B8',
   textInverse: '#FFFFFF',
+  dotAlert: '#EF4444',
+  indicatorAmber: '#F59E0B',
 
-  // Neutrals – Dark mode
-  backgroundDark: '#121212',
-  surfaceDark: '#1E1E1E',
-  surfaceVariantDark: '#2A2A2A',
-  borderDark: '#3C4043',
-  textPrimaryDark: '#E8EAED',
-  textSecondaryDark: '#9AA0A6',
-  textDisabledDark: '#5F6368',
+  // Neutrals – Dark mode (Adapted Slate Vault)
+  backgroundDark: '#0F1117',
+  surfaceDark: '#181B24',
+  surfaceVariantDark: '#222736',
+  borderDark: '#2E3446',
+  textPrimaryDark: '#F1F5F9',
+  textSecondaryDark: '#94A3B8',
+  textDisabledDark: '#64748B',
 
   // Misc
-  overlay: 'rgba(0,0,0,0.5)',
+  overlay: 'rgba(15, 23, 42, 0.5)',
   transparent: 'transparent',
 } as const;
 
@@ -60,28 +74,28 @@ export const Palette = {
 
 export const Typography = {
   // Display
-  displayLarge:  { fontSize: 32, fontWeight: '700' as const, letterSpacing: -0.5 },
-  displayMedium: { fontSize: 28, fontWeight: '700' as const, letterSpacing: -0.25 },
+  displayLarge:  { fontFamily: FontFamily.extraBold, fontSize: 32, fontWeight: '800' as const, lineHeight: 38, letterSpacing: -0.6 },
+  displayMedium: { fontFamily: FontFamily.extraBold, fontSize: 26, fontWeight: '800' as const, lineHeight: 32, letterSpacing: -0.5 },
 
   // Headline
-  headlineLarge:  { fontSize: 24, fontWeight: '700' as const },
-  headlineMedium: { fontSize: 20, fontWeight: '700' as const },
-  headlineSmall:  { fontSize: 18, fontWeight: '600' as const },
+  headlineLarge:  { fontFamily: FontFamily.bold, fontSize: 22, fontWeight: '700' as const, lineHeight: 28 },
+  headlineMedium: { fontFamily: FontFamily.bold, fontSize: 20, fontWeight: '700' as const, lineHeight: 24, letterSpacing: -0.2 },
+  headlineSmall:  { fontFamily: FontFamily.bold, fontSize: 17, fontWeight: '700' as const, lineHeight: 22 },
 
   // Title
-  titleLarge:   { fontSize: 16, fontWeight: '600' as const },
-  titleMedium:  { fontSize: 14, fontWeight: '600' as const },
-  titleSmall:   { fontSize: 12, fontWeight: '600' as const },
+  titleLarge:   { fontFamily: FontFamily.semiBold, fontSize: 16, fontWeight: '600' as const, lineHeight: 22 },
+  titleMedium:  { fontFamily: FontFamily.bold, fontSize: 15, fontWeight: '700' as const, lineHeight: 20 },
+  titleSmall:   { fontFamily: FontFamily.semiBold, fontSize: 13, fontWeight: '600' as const, lineHeight: 18 },
 
   // Body
-  bodyLarge:   { fontSize: 16, fontWeight: '400' as const, lineHeight: 24 },
-  bodyMedium:  { fontSize: 14, fontWeight: '400' as const, lineHeight: 20 },
-  bodySmall:   { fontSize: 12, fontWeight: '400' as const, lineHeight: 16 },
+  bodyLarge:   { fontFamily: FontFamily.regular, fontSize: 15, fontWeight: '400' as const, lineHeight: 22 },
+  bodyMedium:  { fontFamily: FontFamily.medium, fontSize: 13, fontWeight: '500' as const, lineHeight: 18 },
+  bodySmall:   { fontFamily: FontFamily.medium, fontSize: 12, fontWeight: '500' as const, lineHeight: 16 },
 
   // Label
-  labelLarge:  { fontSize: 14, fontWeight: '500' as const },
-  labelMedium: { fontSize: 12, fontWeight: '500' as const },
-  labelSmall:  { fontSize: 10, fontWeight: '500' as const, letterSpacing: 0.5 },
+  labelLarge:  { fontFamily: FontFamily.semiBold, fontSize: 14, fontWeight: '600' as const },
+  labelMedium: { fontFamily: FontFamily.semiBold, fontSize: 12, fontWeight: '600' as const },
+  labelSmall:  { fontFamily: FontFamily.bold, fontSize: 10, fontWeight: '700' as const, letterSpacing: 0.5 },
 } as const;
 
 // ─── Spacing Scale ────────────────────────────────────────────────────────────
