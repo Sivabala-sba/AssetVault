@@ -56,7 +56,7 @@ export function AssetCard({
         <View
           style={[
             styles.imageContainer,
-            { backgroundColor: theme.custom.surfaceVariant },
+            { backgroundColor: theme.colors.primaryContainer },
           ]}
         >
           {hasPhoto ? (
@@ -68,7 +68,7 @@ export function AssetCard({
           ) : (
             <MaterialCommunityIcons
               name={iconName}
-              size={32}
+              size={24}
               color={theme.colors.primary}
             />
           )}
@@ -128,28 +128,18 @@ export function AssetCard({
             </View>
           )}
 
-          <View style={styles.metaRow}>
-            {/* Category tag */}
-            <View
-              style={[
-                styles.categoryTag,
-                { backgroundColor: theme.custom.surfaceVariant },
-              ]}
-            >
-              <Text
-                style={[styles.categoryText, { color: theme.custom.textSecondary }]}
-                numberOfLines={1}
+          {/* Location tag only (clean Stitch card layout) */}
+          {asset.location ? (
+            <View style={styles.metaRow}>
+              <View
+                style={[
+                  styles.locationTag,
+                  { backgroundColor: theme.custom.surfaceVariant },
+                ]}
               >
-                {categoryLabel}
-              </Text>
-            </View>
-
-            {/* Location tag if present */}
-            {asset.location ? (
-              <View style={styles.locationTag}>
                 <MaterialCommunityIcons
                   name="map-marker-outline"
-                  size={14}
+                  size={13}
                   color={theme.custom.textSecondary}
                 />
                 <Text
@@ -159,75 +149,8 @@ export function AssetCard({
                   {asset.location}
                 </Text>
               </View>
-            ) : null}
-          </View>
-
-          {/* Useful Tags (Stage 8) */}
-          {tags && tags.length > 0 && (
-            <View style={styles.tagsRow}>
-              {tags.slice(0, 3).map((tag) => {
-                const isWarning = tag === 'needsService' || tag === 'receiptMissing';
-                return (
-                  <TouchableOpacity
-                    key={tag}
-                    disabled={!onTagPress}
-                    onPress={() => onTagPress && onTagPress(tag)}
-                    style={[
-                      styles.tagPill,
-                      {
-                        backgroundColor: isWarning
-                          ? theme.dark
-                            ? 'rgba(245, 158, 11, 0.18)'
-                            : '#FEF3C7'
-                          : theme.colors.primaryContainer,
-                      },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.tagPillText,
-                        {
-                          color: isWarning
-                            ? theme.dark
-                              ? '#FCD34D'
-                              : '#92400E'
-                            : theme.colors.primary,
-                        },
-                      ]}
-                    >
-                      {t(`search.tags.${tag}`)}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
             </View>
-          )}
-
-          {/* Matched Field Indicator (Stage 8 Search) */}
-          {matchedFields && matchedFields.length > 0 && (
-            <View
-              style={[
-                styles.matchedBadge,
-                { backgroundColor: theme.custom.surfaceVariant },
-              ]}
-            >
-              <MaterialCommunityIcons
-                name="magnify"
-                size={12}
-                color={theme.colors.primary}
-              />
-              <Text
-                style={[styles.matchedText, { color: theme.colors.primary }]}
-                numberOfLines={1}
-              >
-                {t('search.matchedIn', {
-                  fields: matchedFields
-                    .map((f) => t(`search.matchFields.${f}`))
-                    .join(', '),
-                })}
-              </Text>
-            </View>
-          )}
+          ) : null}
         </View>
 
         {/* Chevron */}
@@ -244,18 +167,18 @@ export function AssetCard({
 
 const styles = StyleSheet.create({
   card: {
-    marginHorizontal: Spacing.lg,
-    marginVertical: Spacing.xs,
-    padding: Spacing.md,
+    marginHorizontal: Spacing.xl,
+    marginVertical: 6,
+    padding: Spacing.lg,
   },
   contentRow: {
     flexDirection: 'row',
     alignItems: 'center',
   },
   imageContainer: {
-    width: 64,
-    height: 64,
-    borderRadius: Radius.md,
+    width: 48,
+    height: 48,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
@@ -314,7 +237,10 @@ const styles = StyleSheet.create({
   locationTag: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 2,
+    gap: 3,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: Radius.full,
   },
   locationText: {
     ...Typography.labelSmall,

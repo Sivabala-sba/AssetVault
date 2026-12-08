@@ -4,10 +4,9 @@ import {
   StyleSheet,
   FlatList,
   RefreshControl,
-  ScrollView,
   TouchableOpacity,
 } from 'react-native';
-import { FAB, ActivityIndicator, Searchbar, Chip, Text } from 'react-native-paper';
+import { Searchbar, Text } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -20,7 +19,6 @@ import { AssetCard } from '../../src/components/asset/AssetCard';
 import { AssetFilterModal } from '../../src/components/asset/AssetFilterModal';
 import { assetRepository } from '../../src/db/assets';
 import {
-  ALL_ASSET_TAGS,
   AssetFilterState,
   AssetSortOption,
   AssetTag,
@@ -29,7 +27,7 @@ import {
   filterAndSortAssets,
   getAvailableFilterOptions,
 } from '../../src/logic/search';
-import { Radius, Spacing, Typography } from '../../src/theme/tokens';
+import { FontFamily, Radius, Spacing, Typography } from '../../src/theme/tokens';
 import type { Asset } from '../../src/types/models';
 
 export default function AssetsScreen() {
@@ -52,8 +50,12 @@ export default function AssetsScreen() {
   useEffect(() => {
     if (params.filter === 'vehicle') {
       setFilters((prev) => ({ ...prev, assetGroup: 'vehicle' }));
+      router.setParams({ filter: undefined } as any);
+    } else if (params.filter === 'all') {
+      setFilters((prev) => ({ ...prev, assetGroup: 'all' }));
+      router.setParams({ filter: undefined } as any);
     }
-  }, [params.filter]);
+  }, [params.filter, router]);
   const [sortBy, setSortBy] = useState<AssetSortOption>('recent');
   const [filterModalVisible, setFilterModalVisible] = useState(false);
 
@@ -119,16 +121,32 @@ export default function AssetsScreen() {
       style={[styles.safe, { backgroundColor: theme.colors.background }]}
       edges={['top']}
     >
-      <SectionHeader
-        title={t('assets.title')}
-        subtitle={
-          assets.length > 0
-            ? hasActiveSearchOrFilters
-              ? t('search.resultsCount', { count: filteredResults.length })
-              : t('assets.totalCount', { count: assets.length })
-            : undefined
-        }
-      />
+      {/* Top Header with Pill Add Asset CTA */}
+      <View style={styles.headerRow}>
+        <View style={styles.headerTextCol}>
+          <Text style={[styles.headerTitle, { color: theme.colors.onSurface }]}>
+            {t('assets.title')}
+          </Text>
+          {assets.length > 0 && (
+            <Text style={[styles.headerSubtitle, { color: theme.custom.textSecondary }]}>
+              {hasActiveSearchOrFilters
+                ? t('search.resultsCount', { count: filteredResults.length })
+                : t('assets.totalCount', { count: assets.length })}
+            </Text>
+          )}
+        </View>
+        <TouchableOpacity
+          onPress={handleAddPress}
+          activeOpacity={0.85}
+          style={[
+            styles.addPillBtn,
+            { backgroundColor: theme.colors.primary },
+          ]}
+        >
+          <MaterialCommunityIcons name="plus" size={17} color="#FFFFFF" />
+          <Text style={styles.addPillText}>{t('assets.addAsset')}</Text>
+        </TouchableOpacity>
+      </View>
 
       {loading ? (
         <LoadingSkeleton count={5} />
@@ -144,136 +162,56 @@ export default function AssetsScreen() {
         </View>
       ) : (
         <View style={styles.flex}>
-          {/* Search Input */}
-          <View style={styles.searchContainer}>
+          {/* Search Input + Filters Button */}
+          <View style={styles.searchRow}>
             <Searchbar
               placeholder={t('search.placeholder')}
               value={searchQuery}
               onChangeText={setSearchQuery}
               style={[
                 styles.searchBar,
-                { backgroundColor: theme.custom.surfaceVariant },
+                {
+                  backgroundColor: theme.colors.surface,
+                  shadowColor: '#0F172A',
+                  shadowOffset: { width: 0, height: 6 },
+                  shadowOpacity: theme.dark ? 0.25 : 0.05,
+                  shadowRadius: 16,
+                },
               ]}
               inputStyle={styles.searchInput}
               elevation={0}
             />
-          </View>
-
-          {/* Filter / Sort / Quick Tags Bar */}
-          <View style={styles.controlsBar}>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.controlsScroll}
+            <TouchableOpacity
+              onPress={() => setFilterModalVisible(true)}
+              activeOpacity={0.8}
+              style={[
+                styles.filtersTopBtn,
+                {
+                  backgroundColor:
+                    activeFilterCount > 0 ? theme.colors.primary : theme.colors.surface,
+                  shadowColor: '#0F172A',
+                  shadowOffset: { width: 0, height: 6 },
+                  shadowOpacity: theme.dark ? 0.25 : 0.05,
+                  shadowRadius: 16,
+                },
+              ]}
             >
-              {/* Filters Button */}
-              <TouchableOpacity
-                onPress={() => setFilterModalVisible(true)}
+              <MaterialCommunityIcons
+                name="filter-variant"
+                size={18}
+                color={activeFilterCount > 0 ? '#FFFFFF' : theme.colors.onSurface}
+              />
+              <Text
                 style={[
-                  styles.filterButton,
-                  {
-                    backgroundColor:
-                      activeFilterCount > 0
-                        ? theme.colors.primary
-                        : theme.custom.surfaceVariant,
-                  },
+                  styles.filtersTopBtnText,
+                  { color: activeFilterCount > 0 ? '#FFFFFF' : theme.colors.onSurface },
                 ]}
               >
-                <MaterialCommunityIcons
-                  name="filter-variant"
-                  size={16}
-                  color={activeFilterCount > 0 ? '#ffffff' : theme.colors.onSurface}
-                />
-                <Text
-                  style={[
-                    styles.filterButtonText,
-                    { color: activeFilterCount > 0 ? '#ffffff' : theme.colors.onSurface },
-                  ]}
-                >
-                  {activeFilterCount > 0
-                    ? `${t('search.filters')} (${activeFilterCount})`
-                    : t('search.filters')}
-                </Text>
-              </TouchableOpacity>
-
-              {/* Sort Indicator Button */}
-              <TouchableOpacity
-                onPress={() => setFilterModalVisible(true)}
-                style={[
-                  styles.filterButton,
-                  { backgroundColor: theme.custom.surfaceVariant },
-                ]}
-              >
-                <MaterialCommunityIcons
-                  name="sort"
-                  size={16}
-                  color={theme.colors.onSurface}
-                />
-                <Text style={[styles.filterButtonText, { color: theme.colors.onSurface }]}>
-                  {t(`search.sortOptions.${sortBy}`)}
-                </Text>
-              </TouchableOpacity>
-
-              {/* Vehicles Quick Filter (Stage 9) */}
-              <Chip
-                icon="car-outline"
-                selected={filters.assetGroup === 'vehicle'}
-                onPress={() =>
-                  setFilters((prev) => ({
-                    ...prev,
-                    assetGroup: prev.assetGroup === 'vehicle' ? 'all' : 'vehicle',
-                  }))
-                }
-                compact
-                style={[
-                  styles.quickTagChip,
-                  filters.assetGroup === 'vehicle' && {
-                    backgroundColor: theme.colors.primaryContainer,
-                  },
-                ]}
-                textStyle={
-                  filters.assetGroup === 'vehicle'
-                    ? { color: theme.colors.primary, fontWeight: '700' }
-                    : undefined
-                }
-              >
-                {t('vehicle.quickFilter')}
-              </Chip>
-
-              {/* Quick Tags */}
-              {ALL_ASSET_TAGS.map((tag) => {
-                const selected = filters.tags.includes(tag);
-                return (
-                  <Chip
-                    key={tag}
-                    selected={selected}
-                    onPress={() => handleToggleTag(tag)}
-                    compact
-                    style={[
-                      styles.quickTagChip,
-                      selected && { backgroundColor: theme.colors.primaryContainer },
-                    ]}
-                    textStyle={
-                      selected ? { color: theme.colors.primary, fontWeight: '700' } : undefined
-                    }
-                  >
-                    {t(`search.tags.${tag}`)}
-                  </Chip>
-                );
-              })}
-
-              {/* Clear All Chip */}
-              {hasActiveSearchOrFilters && (
-                <Chip
-                  icon="close"
-                  onPress={handleClearAll}
-                  compact
-                  style={styles.quickTagChip}
-                >
-                  {t('search.clearAll')}
-                </Chip>
-              )}
-            </ScrollView>
+                {activeFilterCount > 0
+                  ? `${t('search.filters')} (${activeFilterCount})`
+                  : t('search.filters')}
+              </Text>
+            </TouchableOpacity>
           </View>
 
           {filteredResults.length === 0 ? (
@@ -314,17 +252,6 @@ export default function AssetsScreen() {
         </View>
       )}
 
-      {/* Floating Action Button */}
-      {assets.length > 0 && (
-        <FAB
-          icon="plus"
-          onPress={handleAddPress}
-          style={[styles.fab, { backgroundColor: theme.colors.primary }]}
-          color="#ffffff"
-          label={t('assets.addAsset')}
-        />
-      )}
-
       {/* Filter & Sort Modal */}
       <AssetFilterModal
         visible={filterModalVisible}
@@ -360,49 +287,84 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
   },
-  searchContainer: {
-    paddingHorizontal: Spacing.lg,
-    paddingBottom: Spacing.xs,
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: Spacing.xl,
+    paddingTop: Spacing.lg,
+    paddingBottom: Spacing.md,
+    gap: Spacing.md,
+  },
+  headerTextCol: {
+    flex: 1,
+  },
+  headerTitle: {
+    fontFamily: FontFamily.extraBold,
+    fontSize: 26,
+    fontWeight: '800',
+    lineHeight: 32,
+    letterSpacing: -0.4,
+  },
+  headerSubtitle: {
+    fontFamily: FontFamily.medium,
+    fontSize: 13,
+    fontWeight: '500',
+    marginTop: 2,
+  },
+  addPillBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: Radius.full,
+    shadowColor: '#1D4ED8',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.22,
+    shadowRadius: 14,
+    elevation: 4,
+  },
+  addPillText: {
+    fontFamily: FontFamily.bold,
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  searchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: Spacing.xl,
+    paddingBottom: Spacing.sm,
+    gap: 10,
   },
   searchBar: {
-    borderRadius: Radius.md,
+    flex: 1,
+    borderRadius: Radius.lg,
     height: 46,
+    elevation: 2,
   },
   searchInput: {
     minHeight: 46,
-    fontSize: Typography.bodyMedium.fontSize,
+    fontSize: 13,
+    fontFamily: FontFamily.medium,
   },
-  controlsBar: {
-    paddingVertical: Spacing.xs,
-  },
-  controlsScroll: {
-    paddingHorizontal: Spacing.lg,
-    gap: Spacing.xs,
-    alignItems: 'center',
-  },
-  filterButton: {
+  filtersTopBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: 7,
-    borderRadius: Radius.md,
-    gap: 5,
+    gap: 6,
+    height: 46,
+    paddingHorizontal: 14,
+    borderRadius: Radius.lg,
+    elevation: 2,
   },
-  filterButtonText: {
-    ...Typography.labelMedium,
-    fontWeight: '600',
-  },
-  quickTagChip: {
-    height: 32,
+  filtersTopBtnText: {
+    fontFamily: FontFamily.bold,
+    fontSize: 13,
+    fontWeight: '700',
   },
   listContent: {
     paddingVertical: Spacing.sm,
-    paddingBottom: Spacing.xxl * 2,
-  },
-  fab: {
-    position: 'absolute',
-    right: Spacing.lg,
-    bottom: Spacing.lg,
-    elevation: 6,
+    paddingBottom: 112,
   },
 });

@@ -423,11 +423,17 @@ export default function AssetDetailScreen() {
       edges={['top']}
     >
       {/* Top Header */}
-      <View style={[styles.topBar, { borderBottomColor: theme.custom.border }]}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.navBtn}>
+      <View style={styles.topBar}>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          style={[
+            styles.circleNavBtn,
+            { backgroundColor: theme.colors.surface },
+          ]}
+        >
           <MaterialCommunityIcons
             name="arrow-left"
-            size={24}
+            size={20}
             color={theme.colors.onSurface}
           />
         </TouchableOpacity>
@@ -435,18 +441,30 @@ export default function AssetDetailScreen() {
           {asset.name}
         </Text>
         <View style={styles.headerActions}>
-          <TouchableOpacity onPress={handleEdit} style={styles.navBtn}>
+          <TouchableOpacity
+            onPress={handleEdit}
+            style={[
+              styles.circleNavBtn,
+              { backgroundColor: theme.colors.surface },
+            ]}
+          >
             <MaterialCommunityIcons
               name="pencil-outline"
-              size={22}
+              size={18}
               color={theme.colors.primary}
             />
           </TouchableOpacity>
-          <TouchableOpacity onPress={handleDelete} style={styles.navBtn}>
+          <TouchableOpacity
+            onPress={handleDelete}
+            style={[
+              styles.circleNavBtn,
+              { backgroundColor: theme.custom.statusDangerBg },
+            ]}
+          >
             <MaterialCommunityIcons
               name="trash-can-outline"
-              size={22}
-              color={theme.colors.error}
+              size={18}
+              color={theme.custom.statusDanger}
             />
           </TouchableOpacity>
         </View>
@@ -462,12 +480,12 @@ export default function AssetDetailScreen() {
             <View
               style={[
                 styles.heroIconBox,
-                { backgroundColor: theme.custom.surfaceVariant },
+                { backgroundColor: theme.colors.primaryContainer },
               ]}
             >
               <MaterialCommunityIcons
                 name={iconName}
-                size={36}
+                size={28}
                 color={theme.colors.primary}
               />
             </View>
@@ -959,6 +977,7 @@ export default function AssetDetailScreen() {
         initialReminder={editingReminder}
         defaultAssetId={asset.id}
         onSave={handleSaveReminder}
+        onDelete={handleDeleteReminder}
         onClose={() => {
           setFormModalVisible(false);
           setEditingReminder(null);
@@ -1061,9 +1080,20 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
-    borderBottomWidth: 1,
+    paddingHorizontal: Spacing.xl,
+    paddingVertical: Spacing.md,
+  },
+  circleNavBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.06,
+    shadowRadius: 10,
+    elevation: 2,
   },
   navBtn: {
     width: 38,

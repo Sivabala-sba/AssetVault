@@ -353,84 +353,102 @@ export default function AddAssetScreen() {
             {t('addAsset.subtitle')}
           </Text>
 
-          {OPTIONS.map((opt) => (
-            <Card
-              key={opt.id}
-              onPress={() => handleOptionPress(opt)}
-              elevated={opt.active}
-              style={[
-                styles.optionCard,
-                !opt.active && styles.inactiveCard,
-              ]}
-            >
-              <View style={styles.optionRow}>
-                <View
-                  style={[
-                    styles.iconBox,
-                    {
-                      backgroundColor: opt.active
-                        ? theme.colors.primaryContainer
-                        : theme.custom.surfaceVariant,
-                    },
-                  ]}
-                >
-                  <MaterialCommunityIcons
-                    name={opt.icon as any}
-                    size={26}
-                    color={opt.active ? theme.colors.primary : theme.custom.textDisabled}
-                  />
-                </View>
+          {OPTIONS.map((opt) => {
+            const iconColors =
+              opt.id === 'scan_warranty'
+                ? { bg: theme.custom.statusWarningBg, fg: theme.custom.statusWarning }
+                : opt.id === 'scan_vehicle'
+                ? { bg: theme.custom.statusActiveBg, fg: theme.custom.statusActive }
+                : opt.id === 'manual'
+                ? { bg: theme.custom.surfaceVariant, fg: theme.colors.onSurface }
+                : { bg: theme.colors.primaryContainer, fg: theme.colors.primary };
 
-                <View style={styles.optionTextCol}>
-                  <View style={styles.titleRow}>
-                    <Text
-                      style={[
-                        styles.optionTitle,
-                        {
-                          color: opt.active
-                            ? theme.colors.onSurface
-                            : theme.custom.textSecondary,
-                        },
-                      ]}
-                    >
-                      {t(opt.titleKey)}
-                    </Text>
-                    {!opt.active && (
-                      <View
-                        style={[
-                          styles.badge,
-                          { backgroundColor: theme.custom.surfaceVariant },
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.badgeText,
-                            { color: theme.custom.textDisabled },
-                          ]}
-                        >
-                          {t('common.comingSoon')}
-                        </Text>
-                      </View>
-                    )}
-                  </View>
-                  <Text
+            return (
+              <Card
+                key={opt.id}
+                onPress={() => handleOptionPress(opt)}
+                elevated={opt.active}
+                style={[
+                  styles.optionCard,
+                  !opt.active && styles.inactiveCard,
+                ]}
+              >
+                <View style={styles.optionRow}>
+                  <View
                     style={[
-                      styles.optionDesc,
-                      { color: theme.custom.textSecondary },
+                      styles.iconBox,
+                      {
+                        backgroundColor: opt.active
+                          ? iconColors.bg
+                          : theme.custom.surfaceVariant,
+                      },
                     ]}
                   >
-                    {t(opt.descKey)}
-                  </Text>
-                </View>
+                    <MaterialCommunityIcons
+                      name={opt.icon as any}
+                      size={24}
+                      color={opt.active ? iconColors.fg : theme.custom.textDisabled}
+                    />
+                  </View>
 
-                <MaterialCommunityIcons
-                  name="chevron-right"
-                  size={22}
-                  color={opt.active ? theme.colors.primary : theme.custom.textDisabled}
-                />
-              </View>
-            </Card>
-          ))}
+                  <View style={styles.optionTextCol}>
+                    <View style={styles.titleRow}>
+                      <Text
+                        style={[
+                          styles.optionTitle,
+                          {
+                            color: opt.active
+                              ? theme.colors.onSurface
+                              : theme.custom.textSecondary,
+                          },
+                        ]}
+                      >
+                        {t(opt.titleKey)}
+                      </Text>
+                      {!opt.active && (
+                        <View
+                          style={[
+                            styles.badge,
+                            { backgroundColor: theme.custom.surfaceVariant },
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.badgeText,
+                              { color: theme.custom.textDisabled },
+                            ]}
+                          >
+                            {t('common.comingSoon')}
+                          </Text>
+                        </View>
+                      )}
+                    </View>
+                    <Text
+                      style={[
+                        styles.optionDesc,
+                        { color: theme.custom.textSecondary },
+                      ]}
+                    >
+                      {t(opt.descKey)}
+                    </Text>
+                  </View>
+
+                  <View
+                    style={[
+                      styles.chevronCircle,
+                      { backgroundColor: theme.custom.surfaceVariant },
+                    ]}
+                  >
+                    <MaterialCommunityIcons
+                      name="chevron-right"
+                      size={18}
+                      color={theme.custom.textSecondary}
+                    />
+                  </View>
+                </View>
+              </Card>
+            );
+          })}
         </ScrollView>
       ) : (
         <AssetForm
@@ -507,10 +525,17 @@ const styles = StyleSheet.create({
   iconBox: {
     width: 48,
     height: 48,
-    borderRadius: Radius.md,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: Spacing.md,
+  },
+  chevronCircle: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   optionTextCol: {
     flex: 1,
