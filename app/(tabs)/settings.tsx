@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useRef } from 'react';
 import {
   View,
   StyleSheet,
@@ -6,8 +6,17 @@ import {
   TouchableOpacity,
   Linking,
   Modal,
+  Alert,
 } from 'react-native';
-import { Text, Divider, RadioButton, Snackbar, Switch, Chip } from 'react-native-paper';
+import {
+  Text,
+  Divider,
+  RadioButton,
+  Snackbar,
+  Switch,
+  Chip,
+  ActivityIndicator,
+} from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useFocusEffect } from 'expo-router';
@@ -40,6 +49,18 @@ import {
   LockTimeoutSeconds,
 } from '../../src/services/security';
 import { exportAllDataAsZip, deleteAllUserData } from '../../src/services/dataExport';
+import {
+  inspectBackupZip,
+  executeBackupImport,
+  undoLastReplaceImport,
+  cleanupTempCacheZip,
+  PreparedBackupImport,
+  ImportProgress,
+  ImportExecutionResult,
+} from '../../src/services/dataImport';
+import { pickBackupZipFile } from '../../src/services/documents';
+import { BackupImportMode, BackupValidationError } from '../../src/logic/backup';
+import { formatIndianDate } from '../../src/logic/formatting';
 import { AppLockScreen } from '../../src/components/security/AppLockScreen';
 import { BatteryHelpModal } from '../../src/components/reminders/BatteryHelpModal';
 
@@ -79,6 +100,16 @@ export default function SettingsScreen() {
   const [exporting, setExporting] = useState(false);
   const [deleteModalVisible, setDeleteModalVisible] = useState(false);
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
+
+  // Backup Import State (Stage A)
+  const [inspectingBackup, setInspectingBackup] = useState(false);
+  const [preparedBackup, setPreparedBackup] = useState<PreparedBackupImport | null>(null);
+  const [importMode, setImportMode] = useState<BackupImportMode>('merge');
+  const [replaceConfirmText, setReplaceConfirmText] = useState('');
+  const [importing, setImporting] = useState(false);
+  const [importProgress, setImportProgress] = useState<ImportProgress | null>(null);
+  const [importResult, setImportResult] = useState<ImportExecutionResult | null>(null);
+  const importCancelledRef = useRef(false);
 
   const refreshPermission = useCallback(async () => {
     try {
@@ -166,17 +197,123 @@ export default function SettingsScreen() {
     }
   };
 
-  // ── Export & Delete All Data (Stage 11) ────────────────────────────────────
+  // ── Export & Delete All Data (Stage 11 & Stage A) ──────────────────────────
   const handleExportZip = async () => {
     setExporting(true);
     try {
-      await exportAllDataAsZip();
-      showSnack(t('privacy.exportSuccess'));
+      const result = await exportAllDataAsZip();
+      if (result.skippedCount > 0) {
+        showSnack(t('backup.exportSkipped', { count: result.skippedCount }));
+      } else {
+        showSnack(t('privacy.exportSuccess'));
+      }
     } catch (e) {
       console.error('Export zip failed:', e);
       showSnack(t('errors.unknown'), true);
     } finally {
       setExporting(false);
+    }
+  };
+
+  const mapBackupErrorMessage = (err: unknown): string => {
+    if (err instanceof Error && err.message === 'NOT_A_ZIP_FILE') {
+      return t('backup.errNotZip');
+    }
+    if (err instanceof BackupValidationError) {
+      switch (err.code) {
+        case 'FILE_TOO_LARGE':
+          return t('backup.errTooLarge');
+        case 'INVALID_ZIP':
+          return t('backup.errInvalidZip');
+        case 'UNSUPPORTED_SCHEMA_VERSION':
+          return t('backup.errUnsupportedVersion');
+        case 'UNSAFE_ZIP_ENTRY':
+          return t('backup.errUnsafeZip');
+        case 'MISSING_DOCUMENTS':
+          return t('backup.errMissingDocs', { count: err.details?.length || 1 });
+        default:
+          return t('backup.errNotAssetVault');
+      }
+    }
+    return t('errors.unknown');
+  };
+
+  const handlePickBackupForImport = async () => {
+    setInspectingBackup(true);
+    let pickedUri: string | undefined;
+    try {
+      const picked = await pickBackupZipFile();
+      if (!picked) return;
+      pickedUri = picked.uri;
+      const prepared = await inspectBackupZip(picked.uri, picked.name, picked.size);
+      setImportMode('merge');
+      setReplaceConfirmText('');
+      setImportProgress(null);
+      setImportResult(null);
+      setPreparedBackup(prepared);
+    } catch (err) {
+      if (pickedUri) {
+        await cleanupTempCacheZip(pickedUri);
+      }
+      Alert.alert(t('common.error'), mapBackupErrorMessage(err));
+    } finally {
+      setInspectingBackup(false);
+    }
+  };
+
+  const handleStartImport = async () => {
+    if (!preparedBackup) return;
+    if (importMode === 'replace' && replaceConfirmText.trim().toUpperCase() !== 'REPLACE') {
+      return;
+    }
+
+    importCancelledRef.current = false;
+    setImporting(true);
+    setImportProgress({ phase: 'extracting', current: 0, total: Math.max(preparedBackup.entriesToExtract.size, 1) });
+    try {
+      const result = await executeBackupImport(preparedBackup, importMode, {
+        onProgress: (p) => setImportProgress(p),
+        isCancelled: () => importCancelledRef.current,
+      });
+      setImportResult(result);
+      await refreshPermission();
+    } catch (err: any) {
+      if (err?.message !== 'IMPORT_CANCELLED') {
+        Alert.alert(t('common.error'), mapBackupErrorMessage(err));
+      }
+      setPreparedBackup(null);
+    } finally {
+      setImporting(false);
+      setImportProgress(null);
+    }
+  };
+
+  const handleCloseBackupModal = async () => {
+    if (importing) {
+      importCancelledRef.current = true;
+    }
+    if (preparedBackup?.zipUri) {
+      await cleanupTempCacheZip(preparedBackup.zipUri);
+    }
+    setPreparedBackup(null);
+    setImportResult(null);
+    setImportProgress(null);
+  };
+
+  const handleUndoReplace = async () => {
+    setImporting(true);
+    setImportProgress({ phase: 'database', current: 0, total: 1 });
+    try {
+      await undoLastReplaceImport((p) => setImportProgress(p));
+      await refreshPermission();
+      setPreparedBackup(null);
+      setImportResult(null);
+      showSnack(t('backup.undoSuccess'));
+    } catch (err) {
+      Alert.alert(t('common.error'), mapBackupErrorMessage(err));
+    } finally {
+      setImporting(false);
+      setImportProgress(null);
     }
   };
 
@@ -497,6 +634,53 @@ export default function SettingsScreen() {
               <MaterialCommunityIcons name="export-variant" size={18} color="#FFFFFF" />
               <Text style={[styles.pillActionText, { color: '#FFFFFF' }]}>
                 {exporting ? t('common.loading') : t('privacy.exportZip')}
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          <Divider style={styles.divider} />
+
+          {/* Import from Backup (.zip) */}
+          <View style={styles.cardInnerPad}>
+            <View style={styles.featureRow}>
+              <View
+                style={[
+                  styles.squareIcon40,
+                  { backgroundColor: theme.colors.primaryContainer },
+                ]}
+              >
+                <MaterialCommunityIcons
+                  name="database-import-outline"
+                  size={20}
+                  color={theme.colors.primary}
+                />
+              </View>
+              <View style={styles.featureTextCol}>
+                <Text style={[styles.cardTitle, { color: theme.colors.onSurface }]}>
+                  {t('backup.importTitle')}
+                </Text>
+                <Text style={[styles.cardDesc, { color: theme.custom.textSecondary }]}>
+                  {t('backup.importDesc')}
+                </Text>
+              </View>
+            </View>
+            <TouchableOpacity
+              onPress={handlePickBackupForImport}
+              disabled={inspectingBackup || importing || clearingData}
+              activeOpacity={0.8}
+              style={[
+                styles.pillActionBtn,
+                { backgroundColor: theme.custom.surfaceVariant },
+                (inspectingBackup || importing || clearingData) && styles.btnDisabled,
+              ]}
+            >
+              <MaterialCommunityIcons
+                name="folder-open-outline"
+                size={18}
+                color={theme.colors.onSurface}
+              />
+              <Text style={[styles.pillActionText, { color: theme.colors.onSurface }]}>
+                {inspectingBackup ? t('common.loading') : t('backup.importTitle')}
               </Text>
             </TouchableOpacity>
           </View>
@@ -1079,6 +1263,171 @@ export default function SettingsScreen() {
         </View>
       </Modal>
 
+      {/* Backup Import Preview, Progress & Result Modal (Stage A) */}
+      <Modal
+        visible={Boolean(preparedBackup)}
+        animationType="fade"
+        transparent
+        onRequestClose={handleCloseBackupModal}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={[styles.deleteModal, { backgroundColor: theme.colors.surface }]}>
+            {importResult ? (
+              <>
+                <Text style={[styles.deleteTitle, { color: theme.custom.statusActive }]}>
+                  {t('backup.resultTitle')}
+                </Text>
+                <Text style={[styles.deleteDesc, { color: theme.colors.onSurface }]}>
+                  {importResult.mode === 'merge'
+                    ? t('backup.resultMergeSummary', {
+                        added: importResult.summary.added,
+                        updated: importResult.summary.updated,
+                        skipped: importResult.summary.skipped,
+                      })
+                    : t('backup.resultReplaceSummary', {
+                        assets: importResult.totalAssets,
+                        documents: importResult.totalDocuments,
+                        reminders: importResult.totalReminders,
+                      })}
+                </Text>
+                <Text style={[styles.deleteDesc, { color: theme.custom.textSecondary }]}>
+                  {t('backup.resultNotifications', {
+                    count: importResult.notificationsScheduled,
+                  })}
+                </Text>
+                {importResult.mode === 'replace' && importResult.safetyBackupAvailable && (
+                  <Text style={[styles.typeHint, { color: theme.colors.primary }]}>
+                    {t('backup.safetyCopySaved')}
+                  </Text>
+                )}
+                <View style={styles.deleteBtnRow}>
+                  {importResult.mode === 'replace' && importResult.safetyBackupAvailable && (
+                    <AppButton
+                      label={t('backup.undoReplace')}
+                      variant="outline"
+                      loading={importing}
+                      onPress={handleUndoReplace}
+                      style={{ flex: 1 }}
+                    />
+                  )}
+                  <AppButton
+                    label={t('common.done')}
+                    variant="primary"
+                    onPress={handleCloseBackupModal}
+                    style={{ flex: 1 }}
+                  />
+                </View>
+              </>
+            ) : importing && importProgress ? (
+              <View style={{ alignItems: 'center', paddingVertical: Spacing.md, gap: Spacing.md }}>
+                <ActivityIndicator size="large" color={theme.colors.primary} />
+                <Text style={[styles.rowTitle, { color: theme.colors.onSurface, textAlign: 'center' }]}>
+                  {importProgress.phase === 'extracting'
+                    ? t('backup.progressExtracting', {
+                        current: importProgress.current,
+                        total: importProgress.total,
+                      })
+                    : importProgress.phase === 'database'
+                    ? t('backup.progressDatabase')
+                    : t('backup.progressNotifications', {
+                        current: importProgress.current,
+                        total: importProgress.total,
+                      })}
+                </Text>
+                <AppButton
+                  label={t('common.cancel')}
+                  variant="outline"
+                  onPress={handleCloseBackupModal}
+                />
+              </View>
+            ) : preparedBackup ? (
+              <>
+                <Text style={[styles.deleteTitle, { color: theme.colors.onSurface }]}>
+                  {t('backup.previewTitle')}
+                </Text>
+                <Text style={[styles.deleteDesc, { color: theme.colors.onSurface }]}>
+                  {t('backup.previewSummary', {
+                    assets: preparedBackup.backup.counts.assets,
+                    documents: preparedBackup.backup.counts.documents,
+                    reminders: preparedBackup.backup.counts.reminders,
+                    date: formatIndianDate(preparedBackup.backup.exportedAt.slice(0, 10)),
+                  })}
+                </Text>
+                <Text style={[styles.typeHint, { color: theme.custom.textSecondary }]}>
+                  {t('backup.chooseMode')}
+                </Text>
+                <RadioButton.Group
+                  value={importMode}
+                  onValueChange={(val) => setImportMode(val as BackupImportMode)}
+                >
+                  <TouchableOpacity
+                    onPress={() => setImportMode('merge')}
+                    style={styles.backupModeRow}
+                  >
+                    <RadioButton value="merge" />
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.rowTitle, { color: theme.colors.onSurface }]}>
+                        {t('backup.modeMergeTitle')}
+                      </Text>
+                      <Text style={[styles.cardDesc, { color: theme.custom.textSecondary }]}>
+                        {t('backup.modeMergeDesc')}
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    onPress={() => setImportMode('replace')}
+                    style={styles.backupModeRow}
+                  >
+                    <RadioButton value="replace" />
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.rowTitle, { color: theme.colors.error }]}>
+                        {t('backup.modeReplaceTitle')}
+                      </Text>
+                      <Text style={[styles.cardDesc, { color: theme.custom.textSecondary }]}>
+                        {t('backup.modeReplaceDesc')}
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
+                </RadioButton.Group>
+
+                {importMode === 'replace' && (
+                  <>
+                    <Text style={[styles.typeHint, { color: theme.custom.textSecondary }]}>
+                      {t('backup.replaceConfirmHint')}
+                    </Text>
+                    <AppTextField
+                      label={t('backup.replaceConfirmWord')}
+                      value={replaceConfirmText}
+                      onChangeText={setReplaceConfirmText}
+                      autoCapitalize="characters"
+                    />
+                  </>
+                )}
+
+                <View style={styles.deleteBtnRow}>
+                  <AppButton
+                    label={t('common.cancel')}
+                    variant="outline"
+                    onPress={handleCloseBackupModal}
+                    style={{ flex: 1 }}
+                  />
+                  <AppButton
+                    label={t('backup.startImport')}
+                    variant={importMode === 'replace' ? 'danger' : 'primary'}
+                    disabled={
+                      importMode === 'replace' &&
+                      replaceConfirmText.trim().toUpperCase() !== 'REPLACE'
+                    }
+                    onPress={handleStartImport}
+                    style={{ flex: 1 }}
+                  />
+                </View>
+              </>
+            ) : null}
+          </View>
+        </View>
+      </Modal>
+
       {/* PIN Setup Modal (Stage 11) */}
       {pinSetupVisible && (
         <Modal visible animationType="slide" onRequestClose={() => setPinSetupVisible(false)}>
@@ -1477,5 +1826,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: Spacing.sm,
     marginTop: Spacing.sm,
+  },
+  backupModeRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: Spacing.xs,
+    paddingVertical: Spacing.xs,
   },
 });

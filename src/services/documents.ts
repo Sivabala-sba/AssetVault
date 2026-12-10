@@ -45,6 +45,31 @@ export function getDocumentsDirectory(): string {
   return `${getPermanentBaseDirectory()}documents/`;
 }
 
+export function getMediaDirectory(): string {
+  return `${getPermanentBaseDirectory()}media/`;
+}
+
+async function ensurePrivateSubdirectory(folder: 'documents' | 'media'): Promise<string> {
+  const dirUri = folder === 'media' ? getMediaDirectory() : getDocumentsDirectory();
+  try {
+    const dir = new Directory(dirUri);
+    if (!dir.exists) {
+      dir.create({ idempotent: true });
+    }
+    return dirUri;
+  } catch {}
+
+  try {
+    const info = await FileSystem.getInfoAsync(dirUri);
+    if (!info.exists) {
+      await FileSystem.makeDirectoryAsync(dirUri, { intermediates: true });
+    }
+  } catch (e) {
+    console.warn(`ensurePrivateSubdirectory(${folder}) warning:`, e);
+  }
+  return dirUri;
+}
+
 /**
  * Resolves a stored document path (relative like "documents/doc_123.jpg" or legacy absolute URI)
  * into a full file:// URI ready for <Image>, Sharing, FileSystem, or OCR.
@@ -416,5 +441,66 @@ export async function capturePhotoFromCamera(
     uri: savedUri,
     name: asset.fileName || `Scan-${Date.now()}.jpg`,
     mimeType: asset.mimeType || 'image/jpeg',
+  };
+}
+
+/**
+ * Writes base64 file content directly into permanent private storage (`documents/` or `media/`),
+ * returning a newly generated relative path.
+ */
+export async function saveBase64ToPrivateStorage(
+  base64: string,
+  folder: 'documents' | 'media' = 'documents',
+  preferredExtension: string = 'bin'
+): Promise<string> {
+  const baseDir = getPermanentBaseDirectory();
+  const cleanExt = preferredExtension.replace(/[^a-z0-9]/gi, '').toLowerCase() || 'bin';
+  const prefix = folder === 'media' ? 'med' : 'doc';
+  const filename = `${generateId(prefix)}.${cleanExt}`;
+  const relativePath = `${folder}/${filename}`;
+
+  if (!baseDir) {
+    // Pure Jest fallback without native documentDirectory
+    return relativePath;
+  }
+
+  const dirUri = await ensurePrivateSubdirectory(folder);
+  const destUri = dirUri.endsWith('/') ? `${dirUri}${filename}` : `${dirUri}/${filename}`;
+  await FileSystem.writeAsStringAsync(destUri, base64, {
+    encoding: FileSystem.EncodingType.Base64,
+  });
+  return relativePath;
+}
+
+export interface PickedZipResult {
+  uri: string;
+  name: string;
+  size?: number;
+}
+
+/**
+ * Picks a .zip backup archive using the system file picker.
+ */
+export async function pickBackupZipFile(): Promise<PickedZipResult | null> {
+  const result = await DocumentPicker.getDocumentAsync({
+    type: ['application/zip', 'application/x-zip-compressed', 'application/octet-stream'],
+    multiple: false,
+    copyToCacheDirectory: true,
+  });
+
+  if (result.canceled || !result.assets || result.assets.length === 0) {
+    return null;
+  }
+
+  const asset = result.assets[0];
+  const name = asset.name || 'backup.zip';
+  if (!name.toLowerCase().endsWith('.zip') && !asset.mimeType?.toLowerCase().includes('zip')) {
+    throw new Error('NOT_A_ZIP_FILE');
+  }
+
+  return {
+    uri: asset.uri,
+    name,
+    size: asset.size,
   };
 }

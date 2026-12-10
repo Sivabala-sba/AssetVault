@@ -26,6 +26,7 @@ export interface DatabaseClient {
     sql: string,
     params?: unknown[]
   ): Promise<T | null>;
+  withTransaction<T>(fn: () => Promise<T>): Promise<T>;
 }
 
 // ─── In-Memory Fallback Implementation ────────────────────────────────────────
@@ -49,6 +50,28 @@ class InMemoryDatabase implements DatabaseClient {
       this.maintenance.clear();
       this.documents.clear();
       this.assets.clear();
+    }
+  }
+
+  async withTransaction<T>(fn: () => Promise<T>): Promise<T> {
+    const snap = {
+      assets: new Map(this.assets),
+      documents: new Map(this.documents),
+      maintenance: new Map(this.maintenance),
+      serviceHistory: new Map(this.serviceHistory),
+      reminders: new Map(this.reminders),
+      claims: new Map(this.claims),
+    };
+    try {
+      return await fn();
+    } catch (e) {
+      this.assets = snap.assets;
+      this.documents = snap.documents;
+      this.maintenance = snap.maintenance;
+      this.serviceHistory = snap.serviceHistory;
+      this.reminders = snap.reminders;
+      this.claims = snap.claims;
+      throw e;
     }
   }
 
@@ -457,6 +480,19 @@ function tryOpenRealSqlite(): DatabaseClient | null {
         db.getAllAsync(sql, sanitizeParams(params)) as Promise<T[]>,
       getFirstAsync: <T = Record<string, unknown>>(sql: string, params: unknown[] = []) =>
         db.getFirstAsync(sql, sanitizeParams(params)) as Promise<T | null>,
+      withTransaction: async <T>(fn: () => Promise<T>): Promise<T> => {
+        await db.execAsync('BEGIN TRANSACTION');
+        try {
+          const result = await fn();
+          await db.execAsync('COMMIT');
+          return result;
+        } catch (e) {
+          try {
+            await db.execAsync('ROLLBACK');
+          } catch {}
+          throw e;
+        }
+      },
     };
   } catch (e) {
     console.warn('ExpoSQLite unavailable, falling back to InMemoryDatabase:', e);
