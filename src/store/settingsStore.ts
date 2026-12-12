@@ -1,6 +1,8 @@
 import { create } from 'zustand';
 import i18n from '../i18n';
 import { getAppPreference, setAppPreference } from '../services/security';
+import { settingsRepository, SETTINGS_KEYS } from '../db/settings';
+import { sanitizeDisplayName } from '../logic/profile';
 
 export type ThemePreference = 'system' | 'light' | 'dark';
 export type LanguageCode = 'en' | 'ta';
@@ -11,12 +13,17 @@ interface SettingsState {
   hasCompletedOnboarding: boolean;
   defaultNotificationTime: string;
   defaultAlertOffsets: number[];
+  displayName: string | null;
+  namePromptDismissed: boolean;
   hydrated: boolean;
   setTheme: (theme: ThemePreference) => void;
   setLanguage: (lang: LanguageCode) => void;
   setHasCompletedOnboarding: (completed: boolean) => void;
   setDefaultNotificationTime: (time: string) => void;
   setDefaultAlertOffsets: (offsets: number[]) => void;
+  setDisplayName: (name: string | null) => Promise<void>;
+  dismissNamePrompt: () => Promise<void>;
+  clearProfileSettings: () => Promise<void>;
   hydrateSettings: () => Promise<void>;
 }
 
@@ -26,6 +33,8 @@ export const useSettingsStore = create<SettingsState>((set) => ({
   hasCompletedOnboarding: false,
   defaultNotificationTime: '09:00',
   defaultAlertOffsets: [60, 30, 14, 3],
+  displayName: null,
+  namePromptDismissed: false,
   hydrated: false,
 
   setTheme: (themePreference) => {
@@ -56,15 +65,45 @@ export const useSettingsStore = create<SettingsState>((set) => ({
     setAppPreference('defaultAlertOffsets', JSON.stringify(defaultAlertOffsets)).catch(() => {});
   },
 
+  setDisplayName: async (rawName) => {
+    const clean = sanitizeDisplayName(rawName);
+    set({ displayName: clean, namePromptDismissed: true });
+    try {
+      if (clean) {
+        await settingsRepository.set(SETTINGS_KEYS.DISPLAY_NAME, clean);
+      } else {
+        await settingsRepository.remove(SETTINGS_KEYS.DISPLAY_NAME);
+      }
+      await settingsRepository.set(SETTINGS_KEYS.NAME_PROMPT_DISMISSED, 'true');
+    } catch {}
+  },
+
+  dismissNamePrompt: async () => {
+    set({ namePromptDismissed: true });
+    try {
+      await settingsRepository.set(SETTINGS_KEYS.NAME_PROMPT_DISMISSED, 'true');
+    } catch {}
+  },
+
+  clearProfileSettings: async () => {
+    set({ displayName: null, namePromptDismissed: false });
+    try {
+      await settingsRepository.clearAll();
+    } catch {}
+  },
+
   hydrateSettings: async () => {
     try {
-      const [themeRaw, langRaw, onbRaw, timeRaw, offsetsRaw] = await Promise.all([
-        getAppPreference('themePreference'),
-        getAppPreference('language'),
-        getAppPreference('hasCompletedOnboarding'),
-        getAppPreference('defaultNotificationTime'),
-        getAppPreference('defaultAlertOffsets'),
-      ]);
+      const [themeRaw, langRaw, onbRaw, timeRaw, offsetsRaw, displayNameRaw, dismissedRaw] =
+        await Promise.all([
+          getAppPreference('themePreference'),
+          getAppPreference('language'),
+          getAppPreference('hasCompletedOnboarding'),
+          getAppPreference('defaultNotificationTime'),
+          getAppPreference('defaultAlertOffsets'),
+          settingsRepository.get(SETTINGS_KEYS.DISPLAY_NAME).catch(() => null),
+          settingsRepository.get(SETTINGS_KEYS.NAME_PROMPT_DISMISSED).catch(() => null),
+        ]);
 
       const themePreference: ThemePreference =
         themeRaw === 'light' || themeRaw === 'dark' || themeRaw === 'system'
@@ -87,12 +126,17 @@ export const useSettingsStore = create<SettingsState>((set) => ({
         } catch {}
       }
 
+      const displayName = sanitizeDisplayName(displayNameRaw);
+      const namePromptDismissed = dismissedRaw === 'true' || Boolean(displayName);
+
       set({
         themePreference,
         language,
         hasCompletedOnboarding,
         defaultNotificationTime,
         defaultAlertOffsets,
+        displayName,
+        namePromptDismissed,
         hydrated: true,
       });
     } catch {

@@ -1,4 +1,5 @@
 import { isValid, parseISO, startOfDay } from 'date-fns';
+import { sanitizeDisplayName } from './profile';
 import type {
   Asset,
   AssetCategory,
@@ -51,6 +52,7 @@ export interface NormalizedBackup {
   schemaVersion: number;
   appVersion?: string;
   exportedAt: string;
+  displayName?: string;
   counts: BackupCounts;
   assets: Asset[];
   reminders: Reminder[];
@@ -471,6 +473,7 @@ export function parseAndValidateBackupPayload(rawText: string): NormalizedBackup
     schemaVersion,
     appVersion: normalizeString(parsed.appVersion),
     exportedAt: normalizeString(parsed.exportedAt) || new Date().toISOString(),
+    displayName: sanitizeDisplayName(parsed.displayName) ?? undefined,
     counts: {
       assets: assets.length,
       documents: totalDocs,

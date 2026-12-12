@@ -68,6 +68,7 @@ import {
   PassphraseRateLimiter,
 } from '../../src/logic/backupCrypto';
 import { formatIndianDate } from '../../src/logic/formatting';
+import { MAX_DISPLAY_NAME_LENGTH, sanitizeDisplayName } from '../../src/logic/profile';
 import { AppLockScreen } from '../../src/components/security/AppLockScreen';
 import { BatteryHelpModal } from '../../src/components/reminders/BatteryHelpModal';
 
@@ -86,7 +87,13 @@ export default function SettingsScreen() {
     defaultAlertOffsets,
     setDefaultAlertOffsets,
     setHasCompletedOnboarding,
+    displayName,
+    setDisplayName,
+    clearProfileSettings,
   } = useSettingsStore();
+
+  const [nameModalVisible, setNameModalVisible] = useState(false);
+  const [draftDisplayName, setDraftDisplayName] = useState('');
 
   const [loadingData, setLoadingData] = useState(false);
   const [clearingData, setClearingData] = useState(false);
@@ -485,6 +492,7 @@ export default function SettingsScreen() {
     setClearingData(true);
     try {
       await deleteAllUserData();
+      await clearProfileSettings();
       setDeleteModalVisible(false);
       await refreshPermission();
       showSnack(t('settings.dataCleared'));
@@ -494,6 +502,23 @@ export default function SettingsScreen() {
     } finally {
       setClearingData(false);
     }
+  };
+
+  const handleOpenNameModal = () => {
+    setDraftDisplayName(displayName || '');
+    setNameModalVisible(true);
+  };
+
+  const handleSaveDisplayName = async () => {
+    const cleaned = sanitizeDisplayName(draftDisplayName);
+    await setDisplayName(cleaned);
+    setNameModalVisible(false);
+  };
+
+  const handleClearDisplayName = async () => {
+    await setDisplayName(null);
+    setDraftDisplayName('');
+    setNameModalVisible(false);
   };
 
   const formatPermLabel = (st: PermissionStatus) =>
@@ -566,6 +591,46 @@ export default function SettingsScreen() {
             </View>
           </LinearGradient>
         </View>
+
+        {/* ── Section 0: Profile ── */}
+        <SettingsGroupLabel label={t('profile.sectionTitle')} theme={theme} />
+        <Card elevated style={styles.sectionCard}>
+          <View style={styles.cardInnerPad}>
+            <View style={styles.featureRow}>
+              <View
+                style={[
+                  styles.circleIcon44,
+                  { backgroundColor: theme.colors.primaryContainer },
+                ]}
+              >
+                <MaterialCommunityIcons
+                  name="account-outline"
+                  size={22}
+                  color={theme.colors.primary}
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.rowTitle, { color: theme.colors.onSurface }]}>
+                  {t('profile.displayNameLabel')}
+                </Text>
+                <Text
+                  style={[
+                    styles.cardDesc,
+                    { color: displayName ? theme.colors.onSurfaceVariant : theme.colors.outline },
+                  ]}
+                  numberOfLines={1}
+                >
+                  {displayName || t('profile.displayNameNotSet')}
+                </Text>
+              </View>
+              <AppButton
+                label={t('common.edit')}
+                variant="outline"
+                onPress={handleOpenNameModal}
+              />
+            </View>
+          </View>
+        </Card>
 
         {/* ── Section 1: App Lock & Security ── */}
         <SettingsGroupLabel label={t('privacy.sectionSecurity')} theme={theme} />
@@ -1639,6 +1704,69 @@ export default function SettingsScreen() {
                 style={{ flex: 1 }}
               />
             </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Edit Display Name Modal (Stage C) */}
+      <Modal
+        visible={nameModalVisible}
+        animationType="fade"
+        transparent
+        onRequestClose={() => setNameModalVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={[styles.deleteModal, { backgroundColor: theme.colors.surface }]}>
+            <Text style={[styles.deleteTitle, { color: theme.colors.onSurface }]}>
+              {t('profile.editNameTitle')}
+            </Text>
+            <Text style={[styles.deleteDesc, { color: theme.colors.onSurfaceVariant }]}>
+              {t('profile.askNameSubtitle')}
+            </Text>
+            <AppTextField
+              label={t('profile.displayNameLabel')}
+              placeholder={t('profile.displayNamePlaceholder')}
+              value={draftDisplayName}
+              onChangeText={setDraftDisplayName}
+              maxLength={MAX_DISPLAY_NAME_LENGTH}
+              autoFocus
+            />
+            <Text
+              style={{
+                fontSize: 12,
+                textAlign: 'right',
+                marginTop: 4,
+                color:
+                  MAX_DISPLAY_NAME_LENGTH - draftDisplayName.length <= 5
+                    ? theme.colors.error
+                    : theme.custom.textSecondary,
+              }}
+            >
+              {t('profile.charsRemaining', {
+                count: Math.max(0, MAX_DISPLAY_NAME_LENGTH - draftDisplayName.length),
+              })}
+            </Text>
+            <View style={styles.deleteBtnRow}>
+              <AppButton
+                label={t('common.cancel')}
+                variant="outline"
+                onPress={() => setNameModalVisible(false)}
+                style={{ flex: 1 }}
+              />
+              <AppButton
+                label={t('profile.saveName')}
+                variant="primary"
+                onPress={handleSaveDisplayName}
+                style={{ flex: 1 }}
+              />
+            </View>
+            {displayName ? (
+              <AppButton
+                label={t('profile.clearName')}
+                variant="ghost"
+                onPress={handleClearDisplayName}
+              />
+            ) : null}
           </View>
         </View>
       </Modal>

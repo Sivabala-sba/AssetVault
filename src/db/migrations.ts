@@ -109,6 +109,12 @@ export async function initDatabase(): Promise<void> {
       createdAt        TEXT NOT NULL,
       updatedAt        TEXT NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS settings (
+      key              TEXT PRIMARY KEY NOT NULL,
+      value            TEXT,
+      updatedAt        TEXT NOT NULL
+    );
   `);
 
   // Safe additive column migrations for existing databases

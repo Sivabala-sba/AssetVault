@@ -14,13 +14,20 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle, Path, Defs, LinearGradient as SvgLinearGradient, Stop } from 'react-native-svg';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../../src/hooks/useAppTheme';
+import { useSettingsStore } from '../../src/store/settingsStore';
 import { EmptyState } from '../../src/components/common/EmptyState';
 import { LoadingSkeleton } from '../../src/components/common/LoadingSkeleton';
+import { AppTextField } from '../../src/components/common/AppTextField';
+import { AppButton } from '../../src/components/common/AppButton';
 import { AllClearBanner } from '../../src/components/home/AllClearBanner';
 import { CATEGORY_MAP } from '../../src/constants/categories';
 import { getComplianceStatus } from '../../src/logic/vehicle';
 import { formatINR } from '../../src/logic/formatting';
 import { getWarrantyInfo } from '../../src/logic/warranty';
+import {
+  getTimeOfDayGreetingPeriod,
+  MAX_DISPLAY_NAME_LENGTH,
+} from '../../src/logic/profile';
 import { assetRepository } from '../../src/db/assets';
 import { reminderRepository } from '../../src/db/reminders';
 import {
@@ -40,6 +47,30 @@ export default function HomeScreen() {
   const [reminders, setReminders] = useState<Reminder[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [promptNameInput, setPromptNameInput] = useState('');
+
+  const displayName = useSettingsStore((s) => s.displayName);
+  const namePromptDismissed = useSettingsStore((s) => s.namePromptDismissed);
+  const hasCompletedOnboarding = useSettingsStore((s) => s.hasCompletedOnboarding);
+  const hydrated = useSettingsStore((s) => s.hydrated);
+  const setDisplayName = useSettingsStore((s) => s.setDisplayName);
+  const dismissNamePrompt = useSettingsStore((s) => s.dismissNamePrompt);
+
+  const period = getTimeOfDayGreetingPeriod();
+  const greetingText = displayName
+    ? period === 'morning'
+      ? t('home.goodMorningName', { name: displayName })
+      : period === 'afternoon'
+      ? t('home.goodAfternoonName', { name: displayName })
+      : t('home.goodEveningName', { name: displayName })
+    : period === 'morning'
+    ? t('home.goodMorning')
+    : period === 'afternoon'
+    ? t('home.goodAfternoon')
+    : t('home.goodEvening');
+
+  const showOneTimeNamePrompt =
+    hydrated && hasCompletedOnboarding && !displayName && !namePromptDismissed;
 
   const loadData = useCallback(async () => {
     try {
@@ -150,9 +181,8 @@ export default function HomeScreen() {
             <View style={styles.headerTextCol}>
               <Text
                 style={[styles.helloTitle, { color: theme.colors.onSurface }]}
-                numberOfLines={1}
               >
-                {t('home.helloUser')}
+                {greetingText}
               </Text>
               <Text
                 style={[styles.helloSubtitle, { color: theme.custom.textSecondary }]}
@@ -190,6 +220,66 @@ export default function HomeScreen() {
             )}
           </TouchableOpacity>
         </View>
+
+        {showOneTimeNamePrompt && (
+          <View style={styles.namePromptWrap}>
+            <View
+              style={[
+                styles.namePromptCard,
+                { backgroundColor: theme.colors.surface },
+                cardShadowStyle,
+              ]}
+            >
+              <Text style={[styles.namePromptTitle, { color: theme.colors.onSurface }]}>
+                {t('profile.askNameTitle')}
+              </Text>
+              <Text style={[styles.namePromptSub, { color: theme.custom.textSecondary }]}>
+                {t('profile.askNameSubtitle')}
+              </Text>
+              <AppTextField
+                label={t('profile.displayNameLabel')}
+                placeholder={t('profile.displayNamePlaceholder')}
+                value={promptNameInput}
+                onChangeText={setPromptNameInput}
+                maxLength={MAX_DISPLAY_NAME_LENGTH}
+                autoCapitalize="words"
+              />
+              <Text
+                style={{
+                  fontSize: 12,
+                  textAlign: 'right',
+                  marginTop: 4,
+                  color:
+                    MAX_DISPLAY_NAME_LENGTH - promptNameInput.length <= 5
+                      ? theme.colors.error
+                      : theme.custom.textSecondary,
+                }}
+              >
+                {t('profile.charsRemaining', {
+                  count: Math.max(0, MAX_DISPLAY_NAME_LENGTH - promptNameInput.length),
+                })}
+              </Text>
+              <View style={styles.namePromptActions}>
+                <AppButton
+                  label={t('onboarding.skip')}
+                  variant="ghost"
+                  onPress={() => {
+                    setPromptNameInput('');
+                    void dismissNamePrompt();
+                  }}
+                />
+                <AppButton
+                  label={t('profile.saveName')}
+                  variant="primary"
+                  onPress={async () => {
+                    await setDisplayName(promptNameInput);
+                    setPromptNameInput('');
+                  }}
+                />
+              </View>
+            </View>
+          </View>
+        )}
 
         {loading ? (
           <View style={styles.bodyPad}>
@@ -764,9 +854,9 @@ const styles = StyleSheet.create({
   },
   helloTitle: {
     fontFamily: FontFamily.bold,
-    fontSize: 20,
+    fontSize: 18,
     fontWeight: '700',
-    lineHeight: 24,
+    lineHeight: 23,
   },
   helloSubtitle: {
     fontFamily: FontFamily.medium,
@@ -795,6 +885,31 @@ const styles = StyleSheet.create({
   bodyPad: {
     paddingHorizontal: Spacing.xl,
     gap: Spacing.xl,
+  },
+  namePromptWrap: {
+    paddingHorizontal: Spacing.xl,
+    marginBottom: Spacing.lg,
+  },
+  namePromptCard: {
+    borderRadius: Radius.lg,
+    padding: Spacing.lg,
+    gap: Spacing.sm,
+  },
+  namePromptTitle: {
+    fontFamily: FontFamily.bold,
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  namePromptSub: {
+    fontFamily: FontFamily.medium,
+    fontSize: 13,
+    fontWeight: '500',
+  },
+  namePromptActions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: Spacing.sm,
+    marginTop: Spacing.xs,
   },
   emptyContainer: {
     flex: 1,

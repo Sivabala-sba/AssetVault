@@ -5,6 +5,9 @@ import { getDb } from '../db/client';
 import { assetRepository } from '../db/assets';
 import { reminderRepository } from '../db/reminders';
 import { warrantyClaimRepository } from '../db/claims';
+import { SETTINGS_KEYS, settingsRepository } from '../db/settings';
+import { resolveImportedDisplayName } from '../logic/profile';
+import { useSettingsStore } from '../store/settingsStore';
 import { APP_CONFIG } from '../constants/config';
 import {
   getPermanentBaseDirectory,
@@ -374,6 +377,7 @@ async function createSafetyBackup(): Promise<string | null> {
     exportedClaims.push({ ...claim, mediaUris, packetUri });
   }
 
+  const safetyDisplayName = await settingsRepository.get(SETTINGS_KEYS.DISPLAY_NAME);
   zip.file(
     'assetvault-backup.json',
     JSON.stringify({
@@ -383,6 +387,7 @@ async function createSafetyBackup(): Promise<string | null> {
       version: 2,
       appVersion: APP_CONFIG.version,
       exportedAt: new Date().toISOString(),
+      ...(safetyDisplayName ? { displayName: safetyDisplayName } : {}),
       assets: exportedAssets,
       reminders,
       warrantyClaims: exportedClaims,
@@ -847,6 +852,13 @@ export async function executeBackupImport(
         current: i + 1,
         total: Math.max(remindersToReschedule.length, 1),
       });
+    }
+
+    // Restore display name only if the device currently has no name set
+    const currentName = await settingsRepository.get(SETTINGS_KEYS.DISPLAY_NAME);
+    const restoredName = resolveImportedDisplayName(currentName, rewrittenBackup.displayName);
+    if (restoredName) {
+      await useSettingsStore.getState().setDisplayName(restoredName);
     }
 
     return {

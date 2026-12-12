@@ -6,6 +6,9 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../../hooks/useAppTheme';
 import { AppButton } from '../common/AppButton';
+import { AppTextField } from '../common/AppTextField';
+import { useSettingsStore } from '../../store/settingsStore';
+import { MAX_DISPLAY_NAME_LENGTH } from '../../logic/profile';
 import { Radius, Spacing, Typography } from '../../theme/tokens';
 
 interface OnboardingModalProps {
@@ -18,40 +21,56 @@ const STEPS = [
     icon: 'camera-document',
     titleKey: 'onboarding.step1Title',
     descKey: 'onboarding.step1Desc',
+    isNameStep: false,
   },
   {
     icon: 'text-box-check-outline',
     titleKey: 'onboarding.step2Title',
     descKey: 'onboarding.step2Desc',
+    isNameStep: false,
   },
   {
     icon: 'bell-ring-outline',
     titleKey: 'onboarding.step3Title',
     descKey: 'onboarding.step3Desc',
+    isNameStep: false,
+  },
+  {
+    icon: 'account-circle-outline',
+    titleKey: 'profile.askNameTitle',
+    descKey: 'profile.askNameSubtitle',
+    isNameStep: true,
   },
 ];
 
 export function OnboardingModal({ visible, onComplete }: OnboardingModalProps) {
   const { t } = useTranslation();
   const theme = useAppTheme();
+  const setDisplayName = useSettingsStore((s) => s.setDisplayName);
+  const dismissNamePrompt = useSettingsStore((s) => s.dismissNamePrompt);
   const [stepIndex, setStepIndex] = useState(0);
+  const [nameInput, setNameInput] = useState('');
 
   if (!visible) return null;
 
   const current = STEPS[stepIndex];
   const isLast = stepIndex === STEPS.length - 1;
 
-  const handleNext = () => {
+  const handleNext = async () => {
     if (isLast) {
+      await setDisplayName(nameInput);
       setStepIndex(0);
+      setNameInput('');
       onComplete();
     } else {
       setStepIndex((prev) => prev + 1);
     }
   };
 
-  const handleSkip = () => {
+  const handleSkip = async () => {
+    await dismissNamePrompt();
     setStepIndex(0);
+    setNameInput('');
     onComplete();
   };
 
@@ -107,25 +126,52 @@ export function OnboardingModal({ visible, onComplete }: OnboardingModalProps) {
             {t(current.descKey)}
           </Text>
 
-          {/* Contextual permission reassurance */}
-          <View
-            style={[
-              styles.noteBox,
-              { backgroundColor: theme.custom.surfaceVariant },
-            ]}
-          >
-            <MaterialCommunityIcons
-              name="shield-check-outline"
-              size={18}
-              color={theme.colors.primary}
-            />
-            <Text
-              style={[styles.noteText, { color: theme.custom.textSecondary }]}
-              maxFontSizeMultiplier={1.3}
+          {current.isNameStep ? (
+            <View style={{ width: '100%', marginTop: Spacing.sm }}>
+              <AppTextField
+                label={t('profile.displayNameLabel')}
+                placeholder={t('profile.displayNamePlaceholder')}
+                value={nameInput}
+                onChangeText={setNameInput}
+                maxLength={MAX_DISPLAY_NAME_LENGTH}
+                autoCapitalize="words"
+              />
+              <Text
+                style={{
+                  fontSize: 12,
+                  textAlign: 'right',
+                  marginTop: 4,
+                  color:
+                    MAX_DISPLAY_NAME_LENGTH - nameInput.length <= 5
+                      ? theme.colors.error
+                      : theme.custom.textSecondary,
+                }}
+              >
+                {t('profile.charsRemaining', {
+                  count: Math.max(0, MAX_DISPLAY_NAME_LENGTH - nameInput.length),
+                })}
+              </Text>
+            </View>
+          ) : (
+            <View
+              style={[
+                styles.noteBox,
+                { backgroundColor: theme.custom.surfaceVariant },
+              ]}
             >
-              {t('onboarding.permissionNote')}
-            </Text>
-          </View>
+              <MaterialCommunityIcons
+                name="shield-check-outline"
+                size={18}
+                color={theme.colors.primary}
+              />
+              <Text
+                style={[styles.noteText, { color: theme.custom.textSecondary }]}
+                maxFontSizeMultiplier={1.3}
+              >
+                {t('onboarding.permissionNote')}
+              </Text>
+            </View>
+          )}
         </View>
 
         {/* Bottom Dots & Action */}

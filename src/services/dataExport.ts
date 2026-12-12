@@ -5,6 +5,7 @@ import { format } from 'date-fns';
 import { assetRepository } from '../db/assets';
 import { reminderRepository } from '../db/reminders';
 import { warrantyClaimRepository } from '../db/claims';
+import { SETTINGS_KEYS, settingsRepository } from '../db/settings';
 import { APP_CONFIG } from '../constants/config';
 import {
   getDocumentsDirectory,
@@ -173,6 +174,8 @@ export async function exportAllDataAsZip(
     });
   }
 
+  const displayName = await settingsRepository.get(SETTINGS_KEYS.DISPLAY_NAME);
+
   const backupPayload = {
     appName: APP_CONFIG.appName,
     app: APP_CONFIG.appName,
@@ -180,6 +183,7 @@ export async function exportAllDataAsZip(
     version: 2,
     appVersion: APP_CONFIG.version,
     exportedAt: new Date().toISOString(),
+    ...(displayName ? { displayName } : {}),
     counts: {
       assets: exportedAssets.length,
       documents: totalDocs,
@@ -267,4 +271,5 @@ export async function deleteAllUserData(): Promise<void> {
   }
 
   await clearAllSecurityKeys();
+  await settingsRepository.clearAll();
 }

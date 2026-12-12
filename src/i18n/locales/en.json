@@ -35,6 +35,12 @@
   "home": {
     "title": "AssetVault",
     "helloUser": "Hello, user",
+    "goodMorning": "Good morning",
+    "goodAfternoon": "Good afternoon",
+    "goodEvening": "Good evening",
+    "goodMorningName": "Good morning, {{name}}",
+    "goodAfternoonName": "Good afternoon, {{name}}",
+    "goodEveningName": "Good evening, {{name}}",
     "greeting": "Your Home's Memory",
     "vaultValue": "Vault Value",
     "assetsTracked": "Assets Tracked",
@@ -795,5 +801,17 @@
     "errUnsupportedVersion": "Update the app to import this backup.",
     "errUnsafeZip": "Backup rejected because it contains unsafe file paths.",
     "errMissingDocs": "Backup is incomplete: {{count}} referenced file(s) are missing."
+  },
+  "profile": {
+    "sectionTitle": "Profile",
+    "displayNameLabel": "Display Name",
+    "displayNamePlaceholder": "e.g. Karthik",
+    "displayNameNotSet": "Not set (optional)",
+    "askNameTitle": "What should we call you?",
+    "askNameSubtitle": "Optional — used only for your local greeting on this phone. Max 40 characters.",
+    "saveName": "Save Name",
+    "editNameTitle": "Edit Display Name",
+    "clearName": "Remove Name",
+    "charsRemaining": "{{count}} characters left"
   }
 }

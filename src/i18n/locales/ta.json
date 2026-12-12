@@ -35,6 +35,12 @@
   "home": {
     "title": "AssetVault",
     "helloUser": "வணக்கம், பயனர்",
+    "goodMorning": "காலை வணக்கம்",
+    "goodAfternoon": "மதிய வணக்கம்",
+    "goodEvening": "மாலை வணக்கம்",
+    "goodMorningName": "காலை வணக்கம், {{name}}",
+    "goodAfternoonName": "மதிய வணக்கம், {{name}}",
+    "goodEveningName": "மாலை வணக்கம், {{name}}",
     "greeting": "உங்கள் வீட்டின் நினைவகம்",
     "vaultValue": "பெட்டக மதிப்பு",
     "assetsTracked": "கண்காணிக்கப்படும் சொத்துகள்",
@@ -795,5 +801,17 @@
     "errUnsupportedVersion": "இந்த காப்புப்பிரதியை இறக்குமதி செய்ய பயன்பாட்டைப் புதுப்பிக்கவும்.",
     "errUnsafeZip": "பாதுகாப்பற்ற கோப்பு பாதைகள் உள்ளதால் காப்புப்பிரதி நிராகரிக்கப்பட்டது.",
     "errMissingDocs": "காப்புப்பிரதி முழுமையற்றது: {{count}} கோப்பு(கள்) இல்லை."
+  },
+  "profile": {
+    "sectionTitle": "சுயவிவரம்",
+    "displayNameLabel": "காட்சிப் பெயர்",
+    "displayNamePlaceholder": "எ.கா. கார்த்திக்",
+    "displayNameNotSet": "அமைக்கப்படவில்லை (விருப்பமானது)",
+    "askNameTitle": "உங்களை எப்படி அழைக்கலாம்?",
+    "askNameSubtitle": "விருப்பமானது — இந்த தொலைபேசியில் வாழ்த்துச் செய்திக்காக மட்டுமே பயன்படுத்தப்படும். அதிகபட்சம் 40 எழுத்துகள்.",
+    "saveName": "பெயரைச் சேமி",
+    "editNameTitle": "காட்சிப் பெயரைத் திருத்து",
+    "clearName": "பெயரை நீக்கு",
+    "charsRemaining": "{{count}} எழுத்துகள் மீதமுள்ளன"
   }
 }

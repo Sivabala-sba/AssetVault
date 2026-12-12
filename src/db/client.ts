@@ -38,6 +38,7 @@ class InMemoryDatabase implements DatabaseClient {
   private serviceHistory = new Map<string, Record<string, unknown>>();
   private reminders = new Map<string, Record<string, unknown>>();
   private claims = new Map<string, Record<string, unknown>>();
+  private settings = new Map<string, Record<string, unknown>>();
   private schemaVersions = new Map<string, Record<string, unknown>>([
     ['1', { version: 1, appliedAt: new Date().toISOString() }],
   ]);
@@ -51,6 +52,9 @@ class InMemoryDatabase implements DatabaseClient {
       this.documents.clear();
       this.assets.clear();
     }
+    if (sql.includes('DELETE FROM settings')) {
+      this.settings.clear();
+    }
   }
 
   async withTransaction<T>(fn: () => Promise<T>): Promise<T> {
@@ -61,6 +65,7 @@ class InMemoryDatabase implements DatabaseClient {
       serviceHistory: new Map(this.serviceHistory),
       reminders: new Map(this.reminders),
       claims: new Map(this.claims),
+      settings: new Map(this.settings),
     };
     try {
       return await fn();
@@ -71,6 +76,7 @@ class InMemoryDatabase implements DatabaseClient {
       this.serviceHistory = snap.serviceHistory;
       this.reminders = snap.reminders;
       this.claims = snap.claims;
+      this.settings = snap.settings;
       throw e;
     }
   }
@@ -308,6 +314,30 @@ class InMemoryDatabase implements DatabaseClient {
       return { changes: 1 };
     }
 
+    // INSERT / UPSERT INTO settings
+    if (cleanSql.startsWith('INSERT INTO SETTINGS')) {
+      const key = params[0] as string;
+      const value = params[1] as string | null;
+      const updatedAt = params[2] as string;
+      if (key) {
+        this.settings.set(key, { key, value, updatedAt });
+      }
+      return { lastInsertRowId: 1, changes: 1 };
+    }
+
+    // DELETE FROM settings WHERE key = ?
+    if (cleanSql.startsWith('DELETE FROM SETTINGS WHERE KEY')) {
+      const key = params[0] as string;
+      this.settings.delete(key);
+      return { changes: 1 };
+    }
+
+    // DELETE FROM settings (all)
+    if (cleanSql === 'DELETE FROM SETTINGS') {
+      this.settings.clear();
+      return { changes: 1 };
+    }
+
     // INSERT INTO schema_versions
     if (cleanSql.startsWith('INSERT INTO SCHEMA_VERSIONS')) {
       const ver = params[0] as number;
@@ -441,6 +471,13 @@ class InMemoryDatabase implements DatabaseClient {
     if (cleanSql.startsWith('SELECT * FROM ASSET_DOCUMENTS WHERE ID')) {
       const id = params[0] as string;
       const row = this.documents.get(id);
+      return (row ? { ...row } : null) as unknown as T;
+    }
+
+    // SELECT * FROM settings WHERE key = ?
+    if (cleanSql.startsWith('SELECT * FROM SETTINGS WHERE KEY')) {
+      const key = params[0] as string;
+      const row = this.settings.get(key);
       return (row ? { ...row } : null) as unknown as T;
     }
 

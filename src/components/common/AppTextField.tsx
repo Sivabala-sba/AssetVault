@@ -17,6 +17,8 @@ interface AppTextFieldProps {
   autoCapitalize?: 'none' | 'sentences' | 'words' | 'characters';
   secureTextEntry?: boolean;
   disabled?: boolean;
+  maxLength?: number;
+  autoFocus?: boolean;
   left?: React.ReactNode;
   right?: React.ReactNode;
   style?: ViewStyle;
@@ -34,6 +36,8 @@ export function AppTextField({
   autoCapitalize = 'sentences',
   secureTextEntry = false,
   disabled = false,
+  maxLength,
+  autoFocus = false,
   left,
   right,
   style,
@@ -53,6 +57,8 @@ export function AppTextField({
       autoCapitalize={autoCapitalize}
       secureTextEntry={secureTextEntry}
       disabled={disabled}
+      maxLength={maxLength}
+      autoFocus={autoFocus}
       left={left}
       right={right}
       mode="outlined"
