@@ -31,11 +31,18 @@ import {
   rewriteBackupPath,
   validateReferencedFilesInZip,
 } from '../logic/backup';
+import {
+  BackupCryptoError,
+  decryptBackupBytes,
+  isEncryptedBackupBytes,
+} from '../logic/backupCrypto';
 import type { Asset, Reminder, WarrantyClaim } from '../types/models';
 
 export interface PreparedBackupImport {
   zipUri: string;
   fileName: string;
+  encrypted: boolean;
+  decryptedZipBytes?: Uint8Array;
   backup: NormalizedBackup;
   entriesToExtract: Map<string, 'documents' | 'media'>;
   docEntryByDocId: Map<string, string>;
@@ -90,30 +97,34 @@ export async function cleanupTempCacheZip(zipUri?: string | null): Promise<void>
   }
 }
 
-async function loadZipFromUri(zipUri: string): Promise<JSZip> {
+async function readRawBytesFromUri(uri: string): Promise<Uint8Array> {
   try {
-    const file = new File(zipUri);
-    const bytes = await file.bytes();
-    return await JSZip.loadAsync(bytes);
+    const file = new File(uri);
+    return await file.bytes();
   } catch (modernErr) {
-    // In Expo Go, DocumentPicker writes to host.exp.exponent/cache/DocumentPicker/
-    // outside the scoped ExperienceData directory, so FileSystem rejects READ.
-    // React Native fetch() reads both file:// and content:// URIs cleanly.
     try {
-      const response = await fetch(zipUri);
+      const response = await fetch(uri);
       if (!response.ok) {
         throw new Error(`HTTP ${response.status}`);
       }
       const buffer = await response.arrayBuffer();
-      return await JSZip.loadAsync(buffer);
+      return new Uint8Array(buffer);
     } catch (fetchErr) {
       try {
-        const base64 = await FileSystem.readAsStringAsync(zipUri, {
+        const base64 = await FileSystem.readAsStringAsync(uri, {
           encoding: FileSystem.EncodingType.Base64,
         });
-        return await JSZip.loadAsync(base64, { base64: true });
+        if (typeof Buffer !== 'undefined') {
+          return new Uint8Array(Buffer.from(base64, 'base64'));
+        }
+        const binary = atob(base64);
+        const out = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) {
+          out[i] = binary.charCodeAt(i);
+        }
+        return out;
       } catch (legacyErr) {
-        console.warn('loadZipFromUri failed:', { modernErr, fetchErr, legacyErr });
+        console.warn('readRawBytesFromUri failed:', { modernErr, fetchErr, legacyErr });
         throw new BackupValidationError(
           'INVALID_ZIP',
           'This file is corrupted or not a valid .zip archive.'
@@ -123,32 +134,97 @@ async function loadZipFromUri(zipUri: string): Promise<JSZip> {
   }
 }
 
-/**
- * Inspects and validates a .zip backup BEFORE making any changes to the database or storage.
- */
-export async function inspectBackupZip(
-  zipUri: string,
-  fileName: string = 'backup.zip',
-  reportedSize?: number
-): Promise<PreparedBackupImport> {
+async function checkFileSizeLimit(uri: string, reportedSize?: number): Promise<void> {
   let fileSize = reportedSize;
   try {
-    const info = await FileSystem.getInfoAsync(zipUri, { size: true } as any);
+    const info = await FileSystem.getInfoAsync(uri, { size: true } as any);
     if (info.exists && typeof (info as any).size === 'number') {
       fileSize = (info as any).size;
     }
   } catch {
-    // Ignore getInfoAsync errors on content:// URIs; loadZipFromUri will read it
+    // Ignore getInfoAsync errors on content:// URIs
   }
 
   if (typeof fileSize === 'number' && fileSize > MAX_BACKUP_ZIP_BYTES) {
     throw new BackupValidationError(
       'FILE_TOO_LARGE',
-      'Backup file exceeds the 50 MB limit for safe on-device import.'
+      'Backup file exceeds the 120 MB limit for safe on-device import.'
+    );
+  }
+}
+
+/**
+ * Checks whether a picked backup file is an encrypted `.avbackup` container.
+ */
+export async function detectEncryptedBackup(
+  uri: string,
+  fileName: string = 'backup.zip',
+  reportedSize?: number
+): Promise<boolean> {
+  await checkFileSizeLimit(uri, reportedSize);
+  const rawBytes = await readRawBytesFromUri(uri);
+  if (rawBytes.length > MAX_BACKUP_ZIP_BYTES) {
+    throw new BackupValidationError(
+      'FILE_TOO_LARGE',
+      'Backup file exceeds the 120 MB limit for safe on-device import.'
+    );
+  }
+  return isEncryptedBackupBytes(rawBytes) || fileName.toLowerCase().endsWith('.avbackup');
+}
+
+/**
+ * Inspects and validates a `.avbackup` or `.zip` backup BEFORE making any changes.
+ */
+export async function inspectBackupZip(
+  zipUri: string,
+  fileName: string = 'backup.zip',
+  reportedSize?: number,
+  passphrase?: string,
+  onDecryptProgress?: (currentChunk: number, totalChunks: number) => void
+): Promise<PreparedBackupImport> {
+  await checkFileSizeLimit(zipUri, reportedSize);
+  const rawBytes = await readRawBytesFromUri(zipUri);
+  if (rawBytes.length > MAX_BACKUP_ZIP_BYTES) {
+    throw new BackupValidationError(
+      'FILE_TOO_LARGE',
+      'Backup file exceeds the 120 MB limit for safe on-device import.'
     );
   }
 
-  const zip = await loadZipFromUri(zipUri);
+  let zipBytes = rawBytes;
+  let encrypted = false;
+
+  if (isEncryptedBackupBytes(rawBytes)) {
+    encrypted = true;
+    if (!passphrase) {
+      throw new BackupCryptoError(
+        'WRONG_PASSPHRASE_OR_CORRUPTED',
+        'Wrong passphrase or file is corrupted.'
+      );
+    }
+    zipBytes = await decryptBackupBytes(rawBytes, passphrase, onDecryptProgress);
+  } else if (fileName.toLowerCase().endsWith('.avbackup')) {
+    throw new BackupCryptoError(
+      'WRONG_PASSPHRASE_OR_CORRUPTED',
+      'Wrong passphrase or file is corrupted.'
+    );
+  }
+
+  let zip: JSZip;
+  try {
+    zip = await JSZip.loadAsync(zipBytes);
+  } catch {
+    if (encrypted) {
+      throw new BackupCryptoError(
+        'WRONG_PASSPHRASE_OR_CORRUPTED',
+        'Wrong passphrase or file is corrupted.'
+      );
+    }
+    throw new BackupValidationError(
+      'INVALID_ZIP',
+      'This file is corrupted or not a valid .zip archive.'
+    );
+  }
 
   const allEntryNames = Object.keys(zip.files);
   assertSafeZipEntries(allEntryNames);
@@ -175,10 +251,38 @@ export async function inspectBackupZip(
   return {
     zipUri,
     fileName,
+    encrypted,
+    decryptedZipBytes: encrypted ? zipBytes : undefined,
     backup,
     entriesToExtract,
     docEntryByDocId,
   };
+}
+
+/**
+ * Verifies a backup file (decrypting if needed and checking manifest + referenced files)
+ * WITHOUT modifying the database or storage.
+ */
+export async function verifyBackupFile(
+  zipUri: string,
+  fileName: string,
+  reportedSize?: number,
+  passphrase?: string,
+  onDecryptProgress?: (currentChunk: number, totalChunks: number) => void
+): Promise<PreparedBackupImport> {
+  try {
+    const prepared = await inspectBackupZip(
+      zipUri,
+      fileName,
+      reportedSize,
+      passphrase,
+      onDecryptProgress
+    );
+    prepared.decryptedZipBytes = undefined;
+    return prepared;
+  } finally {
+    await cleanupTempCacheZip(zipUri);
+  }
 }
 
 /**
@@ -538,7 +642,8 @@ export async function executeBackupImport(
     }
 
     // Load zip to extract files one at a time
-    const zip = await loadZipFromUri(prepared.zipUri);
+    const zipBytes = prepared.decryptedZipBytes ?? (await readRawBytesFromUri(prepared.zipUri));
+    const zip = await JSZip.loadAsync(zipBytes);
 
     const totalEntries = prepared.entriesToExtract.size;
     const rewrittenPathMap = new Map<string, string>();
@@ -760,6 +865,7 @@ export async function executeBackupImport(
     }
     throw err;
   } finally {
+    prepared.decryptedZipBytes = undefined;
     await cleanupTempCacheZip(prepared.zipUri);
   }
 }

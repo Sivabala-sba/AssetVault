@@ -50,16 +50,23 @@ import {
 } from '../../src/services/security';
 import { exportAllDataAsZip, deleteAllUserData } from '../../src/services/dataExport';
 import {
+  detectEncryptedBackup,
   inspectBackupZip,
   executeBackupImport,
   undoLastReplaceImport,
+  verifyBackupFile,
   cleanupTempCacheZip,
   PreparedBackupImport,
   ImportProgress,
   ImportExecutionResult,
 } from '../../src/services/dataImport';
-import { pickBackupZipFile } from '../../src/services/documents';
+import { pickBackupZipFile, PickedZipResult } from '../../src/services/documents';
 import { BackupImportMode, BackupValidationError } from '../../src/logic/backup';
+import {
+  BackupCryptoError,
+  evaluatePassphraseStrength,
+  PassphraseRateLimiter,
+} from '../../src/logic/backupCrypto';
 import { formatIndianDate } from '../../src/logic/formatting';
 import { AppLockScreen } from '../../src/components/security/AppLockScreen';
 import { BatteryHelpModal } from '../../src/components/reminders/BatteryHelpModal';
@@ -110,6 +117,22 @@ export default function SettingsScreen() {
   const [importProgress, setImportProgress] = useState<ImportProgress | null>(null);
   const [importResult, setImportResult] = useState<ImportExecutionResult | null>(null);
   const importCancelledRef = useRef(false);
+
+  // Stage B: Encrypted Backup Export / Passphrase Prompt / Verify State
+  const [exportModalVisible, setExportModalVisible] = useState(false);
+  const [protectWithPassphrase, setProtectWithPassphrase] = useState(true);
+  const [exportPassphrase, setExportPassphrase] = useState('');
+  const [exportConfirmPassphrase, setExportConfirmPassphrase] = useState('');
+  const [exportProgressLabel, setExportProgressLabel] = useState<string | null>(null);
+
+  const [pendingEncryptedPick, setPendingEncryptedPick] = useState<{
+    picked: PickedZipResult;
+    purpose: 'import' | 'verify';
+  } | null>(null);
+  const [importPassphrase, setImportPassphrase] = useState('');
+  const [unlocking, setUnlocking] = useState(false);
+  const [unlockError, setUnlockError] = useState<string | null>(null);
+  const rateLimiterRef = useRef(new PassphraseRateLimiter());
 
   const refreshPermission = useCallback(async () => {
     try {
@@ -197,27 +220,65 @@ export default function SettingsScreen() {
     }
   };
 
-  // ── Export & Delete All Data (Stage 11 & Stage A) ──────────────────────────
-  const handleExportZip = async () => {
+  // ── Export & Delete All Data (Stage 11, Stage A & Stage B) ─────────────────
+  const handleOpenExportModal = () => {
+    setProtectWithPassphrase(true);
+    setExportPassphrase('');
+    setExportConfirmPassphrase('');
+    setExportProgressLabel(null);
+    setExportModalVisible(true);
+  };
+
+  const handleConfirmExport = async () => {
+    const usePassphrase = protectWithPassphrase;
+    if (usePassphrase) {
+      const { validLength } = evaluatePassphraseStrength(exportPassphrase);
+      if (!validLength || exportPassphrase !== exportConfirmPassphrase) {
+        return;
+      }
+    }
+
     setExporting(true);
+    setExportProgressLabel(t('backup.progressZipping'));
     try {
-      const result = await exportAllDataAsZip();
+      const result = await exportAllDataAsZip({
+        passphrase: usePassphrase ? exportPassphrase : undefined,
+        onProgress: (phase, current, total) => {
+          if (phase === 'zipping') {
+            setExportProgressLabel(t('backup.progressZipping'));
+          } else {
+            setExportProgressLabel(t('backup.progressEncrypting', { current, total }));
+          }
+        },
+      });
+      setExportPassphrase('');
+      setExportConfirmPassphrase('');
+      setExportModalVisible(false);
       if (result.skippedCount > 0) {
         showSnack(t('backup.exportSkipped', { count: result.skippedCount }));
       } else {
         showSnack(t('privacy.exportSuccess'));
       }
     } catch (e) {
-      console.error('Export zip failed:', e);
+      console.error('Export failed:', e);
       showSnack(t('errors.unknown'), true);
     } finally {
       setExporting(false);
+      setExportProgressLabel(null);
+      setExportPassphrase('');
+      setExportConfirmPassphrase('');
     }
   };
 
   const mapBackupErrorMessage = (err: unknown): string => {
     if (err instanceof Error && err.message === 'NOT_A_ZIP_FILE') {
       return t('backup.errNotZip');
+    }
+    if (err instanceof BackupCryptoError) {
+      if (err.code === 'UNSUPPORTED_FORMAT') {
+        return t('backup.errUnsupportedVersion');
+      }
+      return t('backup.errWrongPassphraseOrCorrupted');
     }
     if (err instanceof BackupValidationError) {
       switch (err.code) {
@@ -238,19 +299,41 @@ export default function SettingsScreen() {
     return t('errors.unknown');
   };
 
-  const handlePickBackupForImport = async () => {
+  const handlePickBackup = async (purpose: 'import' | 'verify') => {
     setInspectingBackup(true);
     let pickedUri: string | undefined;
     try {
       const picked = await pickBackupZipFile();
       if (!picked) return;
       pickedUri = picked.uri;
-      const prepared = await inspectBackupZip(picked.uri, picked.name, picked.size);
-      setImportMode('merge');
-      setReplaceConfirmText('');
-      setImportProgress(null);
-      setImportResult(null);
-      setPreparedBackup(prepared);
+
+      const isEncrypted = await detectEncryptedBackup(picked.uri, picked.name, picked.size);
+      if (isEncrypted) {
+        setImportPassphrase('');
+        setUnlockError(null);
+        setPendingEncryptedPick({ picked, purpose });
+        return;
+      }
+
+      if (purpose === 'verify') {
+        const verified = await verifyBackupFile(picked.uri, picked.name, picked.size);
+        Alert.alert(
+          t('backup.verifySuccessTitle'),
+          t('backup.verifySuccessBody', {
+            assets: verified.backup.counts.assets,
+            documents: verified.backup.counts.documents,
+            reminders: verified.backup.counts.reminders,
+            date: formatIndianDate(verified.backup.exportedAt.slice(0, 10)),
+          })
+        );
+      } else {
+        const prepared = await inspectBackupZip(picked.uri, picked.name, picked.size);
+        setImportMode('merge');
+        setReplaceConfirmText('');
+        setImportProgress(null);
+        setImportResult(null);
+        setPreparedBackup(prepared);
+      }
     } catch (err) {
       if (pickedUri) {
         await cleanupTempCacheZip(pickedUri);
@@ -259,6 +342,81 @@ export default function SettingsScreen() {
     } finally {
       setInspectingBackup(false);
     }
+  };
+
+  const handleUnlockAndContinue = async () => {
+    if (!pendingEncryptedPick) return;
+    const cooldown = rateLimiterRef.current.getRemainingCooldownSeconds();
+    if (cooldown > 0) {
+      setUnlockError(t('backup.errRateLimited', { seconds: cooldown }));
+      return;
+    }
+
+    const { picked, purpose } = pendingEncryptedPick;
+    setUnlocking(true);
+    setUnlockError(null);
+    try {
+      if (purpose === 'verify') {
+        const verified = await verifyBackupFile(
+          picked.uri,
+          picked.name,
+          picked.size,
+          importPassphrase
+        );
+        rateLimiterRef.current.reset();
+        setImportPassphrase('');
+        setPendingEncryptedPick(null);
+        Alert.alert(
+          t('backup.verifySuccessTitle'),
+          t('backup.verifySuccessBody', {
+            assets: verified.backup.counts.assets,
+            documents: verified.backup.counts.documents,
+            reminders: verified.backup.counts.reminders,
+            date: formatIndianDate(verified.backup.exportedAt.slice(0, 10)),
+          })
+        );
+      } else {
+        const prepared = await inspectBackupZip(
+          picked.uri,
+          picked.name,
+          picked.size,
+          importPassphrase
+        );
+        rateLimiterRef.current.reset();
+        setImportPassphrase('');
+        setPendingEncryptedPick(null);
+        setImportMode('merge');
+        setReplaceConfirmText('');
+        setImportProgress(null);
+        setImportResult(null);
+        setPreparedBackup(prepared);
+      }
+    } catch (err) {
+      if (err instanceof BackupCryptoError && err.code === 'WRONG_PASSPHRASE_OR_CORRUPTED') {
+        const waitSec = rateLimiterRef.current.recordFailure();
+        setUnlockError(
+          waitSec > 0
+            ? t('backup.errRateLimited', { seconds: waitSec })
+            : t('backup.errWrongPassphraseOrCorrupted')
+        );
+      } else {
+        await cleanupTempCacheZip(picked.uri);
+        setImportPassphrase('');
+        setPendingEncryptedPick(null);
+        Alert.alert(t('common.error'), mapBackupErrorMessage(err));
+      }
+    } finally {
+      setUnlocking(false);
+    }
+  };
+
+  const handleCancelPassphrasePrompt = async () => {
+    if (pendingEncryptedPick?.picked.uri) {
+      await cleanupTempCacheZip(pendingEncryptedPick.picked.uri);
+    }
+    setImportPassphrase('');
+    setUnlockError(null);
+    setPendingEncryptedPick(null);
   };
 
   const handleStartImport = async () => {
@@ -622,7 +780,7 @@ export default function SettingsScreen() {
               </View>
             </View>
             <TouchableOpacity
-              onPress={handleExportZip}
+              onPress={handleOpenExportModal}
               disabled={exporting || clearingData}
               activeOpacity={0.85}
               style={[
@@ -640,7 +798,7 @@ export default function SettingsScreen() {
 
           <Divider style={styles.divider} />
 
-          {/* Import from Backup (.zip) */}
+          {/* Import from Backup (.avbackup / .zip) */}
           <View style={styles.cardInnerPad}>
             <View style={styles.featureRow}>
               <View
@@ -665,7 +823,7 @@ export default function SettingsScreen() {
               </View>
             </View>
             <TouchableOpacity
-              onPress={handlePickBackupForImport}
+              onPress={() => handlePickBackup('import')}
               disabled={inspectingBackup || importing || clearingData}
               activeOpacity={0.8}
               style={[
@@ -681,6 +839,53 @@ export default function SettingsScreen() {
               />
               <Text style={[styles.pillActionText, { color: theme.colors.onSurface }]}>
                 {inspectingBackup ? t('common.loading') : t('backup.importTitle')}
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          <Divider style={styles.divider} />
+
+          {/* Verify My Backup */}
+          <View style={styles.cardInnerPad}>
+            <View style={styles.featureRow}>
+              <View
+                style={[
+                  styles.squareIcon40,
+                  { backgroundColor: theme.custom.statusActiveBg },
+                ]}
+              >
+                <MaterialCommunityIcons
+                  name="shield-check-outline"
+                  size={20}
+                  color={theme.custom.statusActive}
+                />
+              </View>
+              <View style={styles.featureTextCol}>
+                <Text style={[styles.cardTitle, { color: theme.colors.onSurface }]}>
+                  {t('backup.verifyTitle')}
+                </Text>
+                <Text style={[styles.cardDesc, { color: theme.custom.textSecondary }]}>
+                  {t('backup.verifyDesc')}
+                </Text>
+              </View>
+            </View>
+            <TouchableOpacity
+              onPress={() => handlePickBackup('verify')}
+              disabled={inspectingBackup || importing || clearingData}
+              activeOpacity={0.8}
+              style={[
+                styles.pillActionBtn,
+                { backgroundColor: theme.custom.surfaceVariant },
+                (inspectingBackup || importing || clearingData) && styles.btnDisabled,
+              ]}
+            >
+              <MaterialCommunityIcons
+                name="check-decagram-outline"
+                size={18}
+                color={theme.colors.onSurface}
+              />
+              <Text style={[styles.pillActionText, { color: theme.colors.onSurface }]}>
+                {t('backup.verifyTitle')}
               </Text>
             </TouchableOpacity>
           </View>
@@ -1263,6 +1468,181 @@ export default function SettingsScreen() {
         </View>
       </Modal>
 
+      {/* Export Backup Options Modal (Stage B) */}
+      <Modal
+        visible={exportModalVisible}
+        animationType="fade"
+        transparent
+        onRequestClose={() => {
+          if (!exporting) setExportModalVisible(false);
+        }}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={[styles.deleteModal, { backgroundColor: theme.colors.surface }]}>
+            <Text style={[styles.deleteTitle, { color: theme.colors.onSurface }]}>
+              {t('backup.exportOptionsTitle')}
+            </Text>
+
+            {exporting ? (
+              <View style={{ alignItems: 'center', paddingVertical: Spacing.md, gap: Spacing.md }}>
+                <ActivityIndicator size="large" color={theme.colors.primary} />
+                <Text style={[styles.rowTitle, { color: theme.colors.onSurface, textAlign: 'center' }]}>
+                  {exportProgressLabel || t('common.loading')}
+                </Text>
+              </View>
+            ) : (
+              <>
+                <View style={styles.switchRowCompact}>
+                  <View style={{ flex: 1, marginRight: Spacing.sm }}>
+                    <Text style={[styles.rowTitle, { color: theme.colors.onSurface }]}>
+                      {t('backup.protectWithPassphrase')}
+                    </Text>
+                    <Text style={[styles.cardDesc, { color: theme.custom.textSecondary }]}>
+                      {t('backup.protectWithPassphraseDesc')}
+                    </Text>
+                  </View>
+                  <Switch
+                    value={protectWithPassphrase}
+                    onValueChange={setProtectWithPassphrase}
+                    color={theme.colors.primary}
+                  />
+                </View>
+
+                {protectWithPassphrase ? (
+                  <>
+                    <AppTextField
+                      label={t('backup.passphraseLabel')}
+                      value={exportPassphrase}
+                      onChangeText={setExportPassphrase}
+                      secureTextEntry
+                      autoCapitalize="none"
+                    />
+                    {(() => {
+                      const { strength } = evaluatePassphraseStrength(exportPassphrase);
+                      const strengthColor =
+                        strength === 'strong'
+                          ? theme.custom.statusActive
+                          : strength === 'fair'
+                          ? theme.colors.primary
+                          : strength === 'weak'
+                          ? theme.custom.statusWarning
+                          : theme.colors.error;
+                      const strengthKey =
+                        strength === 'strong'
+                          ? 'backup.passphraseStrengthStrong'
+                          : strength === 'fair'
+                          ? 'backup.passphraseStrengthFair'
+                          : strength === 'weak'
+                          ? 'backup.passphraseStrengthWeak'
+                          : 'backup.passphraseStrengthTooShort';
+                      return (
+                        <Text style={[styles.cardDesc, { color: strengthColor }]}>
+                          {t(strengthKey)}
+                        </Text>
+                      );
+                    })()}
+                    <AppTextField
+                      label={t('backup.confirmPassphraseLabel')}
+                      value={exportConfirmPassphrase}
+                      onChangeText={setExportConfirmPassphrase}
+                      secureTextEntry
+                      autoCapitalize="none"
+                    />
+                    {exportConfirmPassphrase.length > 0 &&
+                      exportPassphrase !== exportConfirmPassphrase && (
+                        <Text style={[styles.cardDesc, { color: theme.colors.error }]}>
+                          {t('backup.passphraseMismatch')}
+                        </Text>
+                      )}
+                    <Text style={[styles.typeHint, { color: theme.custom.statusWarning }]}>
+                      {t('backup.forgotPassphraseWarning')}
+                    </Text>
+                  </>
+                ) : (
+                  <Text style={[styles.typeHint, { color: theme.custom.statusWarning }]}>
+                    {t('backup.unprotectedWarning')}
+                  </Text>
+                )}
+
+                <View style={styles.deleteBtnRow}>
+                  <AppButton
+                    label={t('common.cancel')}
+                    variant="outline"
+                    onPress={() => {
+                      setExportPassphrase('');
+                      setExportConfirmPassphrase('');
+                      setExportModalVisible(false);
+                    }}
+                    style={{ flex: 1 }}
+                  />
+                  <AppButton
+                    label={t('backup.exportNow')}
+                    variant="primary"
+                    disabled={
+                      protectWithPassphrase &&
+                      (!evaluatePassphraseStrength(exportPassphrase).validLength ||
+                        exportPassphrase !== exportConfirmPassphrase)
+                    }
+                    onPress={handleConfirmExport}
+                    style={{ flex: 1 }}
+                  />
+                </View>
+              </>
+            )}
+          </View>
+        </View>
+      </Modal>
+
+      {/* Encrypted Backup Passphrase Prompt Modal (Stage B) */}
+      <Modal
+        visible={Boolean(pendingEncryptedPick)}
+        animationType="fade"
+        transparent
+        onRequestClose={() => {
+          if (!unlocking) void handleCancelPassphrasePrompt();
+        }}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={[styles.deleteModal, { backgroundColor: theme.colors.surface }]}>
+            <Text style={[styles.deleteTitle, { color: theme.colors.onSurface }]}>
+              {t('backup.enterPassphraseTitle')}
+            </Text>
+            <Text style={[styles.deleteDesc, { color: theme.custom.textSecondary }]}>
+              {t('backup.enterPassphraseDesc')}
+            </Text>
+            <AppTextField
+              label={t('backup.passphraseLabel')}
+              value={importPassphrase}
+              onChangeText={setImportPassphrase}
+              secureTextEntry
+              autoCapitalize="none"
+            />
+            {unlockError ? (
+              <Text style={[styles.cardDesc, { color: theme.colors.error }]}>
+                {unlockError}
+              </Text>
+            ) : null}
+            <View style={styles.deleteBtnRow}>
+              <AppButton
+                label={t('common.cancel')}
+                variant="outline"
+                disabled={unlocking}
+                onPress={handleCancelPassphrasePrompt}
+                style={{ flex: 1 }}
+              />
+              <AppButton
+                label={t('backup.unlockAction')}
+                variant="primary"
+                loading={unlocking}
+                disabled={unlocking || importPassphrase.length === 0}
+                onPress={handleUnlockAndContinue}
+                style={{ flex: 1 }}
+              />
+            </View>
+          </View>
+        </View>
+      </Modal>
+
       {/* Backup Import Preview, Progress & Result Modal (Stage A) */}
       <Modal
         visible={Boolean(preparedBackup)}
@@ -1831,6 +2211,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: Spacing.xs,
+    paddingVertical: Spacing.xs,
+  },
+  switchRowCompact: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     paddingVertical: Spacing.xs,
   },
 });

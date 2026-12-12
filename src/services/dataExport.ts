@@ -13,10 +13,17 @@ import {
   resolveDocumentUri,
 } from './documents';
 import { clearAllSecurityKeys } from './security';
+import { encryptBackupBytes } from '../logic/backupCrypto';
 
 export interface ExportResult {
   zipUri: string;
   skippedCount: number;
+  encrypted: boolean;
+}
+
+export interface ExportOptions {
+  passphrase?: string;
+  onProgress?: (phase: 'zipping' | 'encrypting', current: number, total: number) => void;
 }
 
 function getSafeExtension(uri: string, fallback: string = 'bin'): string {
@@ -53,7 +60,9 @@ async function tryAddFileToZip(
  * Exports all user records (JSON) and attached documents/media into a single .zip archive,
  * opens the system share sheet, and deletes the temporary export .zip afterwards.
  */
-export async function exportAllDataAsZip(): Promise<ExportResult> {
+export async function exportAllDataAsZip(
+  options?: ExportOptions
+): Promise<ExportResult> {
   const assets = await assetRepository.getAll();
   const reminders = await reminderRepository.getAll();
 
@@ -187,14 +196,18 @@ export async function exportAllDataAsZip(): Promise<ExportResult> {
 
   const dateTag = format(new Date(), 'yyyy-MM-dd');
   const exportDir = FileSystem.cacheDirectory || FileSystem.documentDirectory || '';
-  const zipUri = `${exportDir}AssetVault-Export-${dateTag}.zip`;
+  const isEncrypted = Boolean(options?.passphrase);
+  const exportUri = `${exportDir}AssetVault-Export-${dateTag}.${isEncrypted ? 'avbackup' : 'zip'}`;
 
-  // Clean up any older temporary export zips from previous shares
+  // Clean up any older temporary export files from previous shares
   if (FileSystem.cacheDirectory) {
     try {
       const entries = await FileSystem.readDirectoryAsync(FileSystem.cacheDirectory);
       for (const name of entries) {
-        if (name.startsWith('AssetVault-Export-') && name.endsWith('.zip')) {
+        if (
+          name.startsWith('AssetVault-Export-') &&
+          (name.endsWith('.zip') || name.endsWith('.avbackup'))
+        ) {
           await FileSystem.deleteAsync(`${FileSystem.cacheDirectory}${name}`, {
             idempotent: true,
           }).catch(() => {});
@@ -203,20 +216,36 @@ export async function exportAllDataAsZip(): Promise<ExportResult> {
     } catch {}
   }
 
+  options?.onProgress?.('zipping', 0, 1);
+  const zipBytes = await zip.generateAsync({ type: 'uint8array' });
+  options?.onProgress?.('zipping', 1, 1);
+
+  const outBytes = options?.passphrase
+    ? await encryptBackupBytes(zipBytes, options.passphrase, (done, total) =>
+        options.onProgress?.('encrypting', done, total)
+      )
+    : zipBytes;
+
   try {
-    const zipBytes = await zip.generateAsync({ type: 'uint8array' });
-    const outFile = new File(zipUri);
-    await outFile.write(zipBytes);
+    const outFile = new File(exportUri);
+    await outFile.write(outBytes);
   } catch {
-    const zipBase64 = await zip.generateAsync({ type: 'base64' });
-    await FileSystem.writeAsStringAsync(zipUri, zipBase64, {
+    let binary = '';
+    const chunk = 0x8000;
+    for (let i = 0; i < outBytes.length; i += chunk) {
+      binary += String.fromCharCode(...outBytes.subarray(i, i + chunk));
+    }
+    await FileSystem.writeAsStringAsync(exportUri, btoa(binary), {
       encoding: FileSystem.EncodingType.Base64,
     });
   }
 
-  await shareDocument(zipUri, `AssetVault Export (${dateTag})`);
+  await shareDocument(
+    exportUri,
+    `AssetVault Backup (${dateTag})${isEncrypted ? ' [Encrypted]' : ''}`
+  );
 
-  return { zipUri, skippedCount };
+  return { zipUri: exportUri, skippedCount, encrypted: isEncrypted };
 }
 
 /**

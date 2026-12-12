@@ -13,8 +13,8 @@ import type {
   WarrantyClaimStatus,
 } from '../types/models';
 
-export const MAX_BACKUP_ZIP_BYTES = 50 * 1024 * 1024; // 50 MB safe limit for mid-range phones
-export const MAX_ZIP_ENTRY_BYTES = 25 * 1024 * 1024; // 25 MB per extracted entry
+export const MAX_BACKUP_ZIP_BYTES = 120 * 1024 * 1024; // 120 MB safe limit for mid-range phones
+export const MAX_ZIP_ENTRY_BYTES = 50 * 1024 * 1024; // 50 MB per extracted entry
 export const SUPPORTED_SCHEMA_VERSION = 2;
 
 export type BackupImportMode = 'merge' | 'replace';

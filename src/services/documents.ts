@@ -274,10 +274,25 @@ export async function shareDocument(
     try {
       const isAvailable = await sharing.isAvailableAsync();
       if (isAvailable) {
+        const lower = resolvedUri.toLowerCase();
+        const mimeType = lower.endsWith('.pdf')
+          ? 'application/pdf'
+          : lower.endsWith('.zip')
+          ? 'application/zip'
+          : lower.endsWith('.avbackup')
+          ? 'application/octet-stream'
+          : 'image/jpeg';
+        const UTI = lower.endsWith('.pdf')
+          ? 'com.adobe.pdf'
+          : lower.endsWith('.zip')
+          ? 'public.zip-archive'
+          : lower.endsWith('.avbackup')
+          ? 'public.data'
+          : 'public.jpeg';
         await sharing.shareAsync(resolvedUri, {
           dialogTitle: title,
-          mimeType: resolvedUri.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'image/jpeg',
-          UTI: resolvedUri.toLowerCase().endsWith('.pdf') ? 'com.adobe.pdf' : 'public.jpeg',
+          mimeType,
+          UTI,
         });
         return;
       }
@@ -479,11 +494,11 @@ export interface PickedZipResult {
 }
 
 /**
- * Picks a .zip backup archive using the system file picker.
+ * Picks a .avbackup or .zip backup archive using the system file picker.
  */
 export async function pickBackupZipFile(): Promise<PickedZipResult | null> {
   const result = await DocumentPicker.getDocumentAsync({
-    type: ['application/zip', 'application/x-zip-compressed', 'application/octet-stream'],
+    type: ['application/zip', 'application/x-zip-compressed', 'application/octet-stream', '*/*'],
     multiple: false,
     copyToCacheDirectory: true,
   });
@@ -494,7 +509,12 @@ export async function pickBackupZipFile(): Promise<PickedZipResult | null> {
 
   const asset = result.assets[0];
   const name = asset.name || 'backup.zip';
-  if (!name.toLowerCase().endsWith('.zip') && !asset.mimeType?.toLowerCase().includes('zip')) {
+  const lower = name.toLowerCase();
+  if (
+    !lower.endsWith('.zip') &&
+    !lower.endsWith('.avbackup') &&
+    !asset.mimeType?.toLowerCase().includes('zip')
+  ) {
     throw new Error('NOT_A_ZIP_FILE');
   }
 
