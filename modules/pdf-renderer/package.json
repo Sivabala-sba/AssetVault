@@ -1,0 +1,7 @@
+{
+  "name": "pdf-renderer",
+  "version": "1.0.0",
+  "description": "Local Expo module for page-by-page PDF rendering using Android PdfRenderer and iOS PDFKit.",
+  "main": "index.ts",
+  "private": true
+}

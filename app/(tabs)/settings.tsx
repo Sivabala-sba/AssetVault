@@ -1446,6 +1446,58 @@ export default function SettingsScreen() {
 
           <Divider style={styles.divider} />
 
+          <View style={styles.cardInnerPad}>
+            <View style={styles.featureRow}>
+              <View
+                style={[
+                  styles.squareIcon40,
+                  { backgroundColor: theme.colors.primaryContainer },
+                ]}
+              >
+                <MaterialCommunityIcons
+                  name="file-document-check-outline"
+                  size={20}
+                  color={theme.colors.primary}
+                />
+              </View>
+              <View style={styles.featureTextCol}>
+                <Text style={[styles.cardTitle, { color: theme.colors.onSurface }]}>
+                  {t('settings.privacyPolicy')}
+                </Text>
+                <Text style={[styles.cardDesc, { color: theme.custom.textSecondary }]}>
+                  {t('settings.privacyPolicyDesc')}
+                </Text>
+              </View>
+            </View>
+            <TouchableOpacity
+              onPress={async () => {
+                try {
+                  await Linking.openURL(APP_CONFIG.privacyPolicyUrl);
+                } catch {
+                  showSnack(t('errors.unknown'), true);
+                }
+              }}
+              activeOpacity={0.8}
+              accessibilityRole="link"
+              accessibilityLabel={t('settings.privacyPolicy')}
+              style={[
+                styles.pillActionBtn,
+                { backgroundColor: theme.custom.surfaceVariant },
+              ]}
+            >
+              <MaterialCommunityIcons
+                name="open-in-new"
+                size={18}
+                color={theme.colors.onSurface}
+              />
+              <Text style={[styles.pillActionText, { color: theme.colors.onSurface }]}>
+                {t('settings.openPrivacyPolicy')}
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          <Divider style={styles.divider} />
+
           <View style={styles.versionRow}>
             <View style={styles.inlineIconTitle}>
               <View

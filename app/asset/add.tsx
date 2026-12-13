@@ -93,6 +93,10 @@ export default function AddAssetScreen() {
   const [pickerModalVisible, setPickerModalVisible] = useState(false);
   const [extractionResult, setExtractionResult] = useState<OcrExtractionResult | null>(null);
   const [prefillValues, setPrefillValues] = useState<Partial<Asset>>({});
+  const [ocrProgress, setOcrProgress] = useState<{ currentPage: number; totalPages: number } | null>(
+    null
+  );
+  const ocrCancelledRef = useRef(false);
 
   const draftDocsRef = useRef<AssetDocument[]>([]);
   const isSavedRef = useRef(false);
@@ -112,6 +116,8 @@ export default function AddAssetScreen() {
 
   const resetDraftState = useCallback(
     (deleteFiles = true) => {
+      ocrCancelledRef.current = true;
+      setOcrProgress(null);
       if (deleteFiles && !isSavedRef.current && draftDocsRef.current.length > 0) {
         cleanupDraftFiles(draftDocsRef.current);
       }
@@ -129,6 +135,7 @@ export default function AddAssetScreen() {
   // Ensure any abandoned draft files are deleted when leaving Add Asset without saving
   useEffect(() => {
     return () => {
+      ocrCancelledRef.current = true;
       if (!isSavedRef.current && draftDocsRef.current.length > 0) {
         cleanupDraftFiles(draftDocsRef.current);
       }
@@ -140,7 +147,7 @@ export default function AddAssetScreen() {
       setMode('review');
       return true;
     }
-    if (mode === 'form' || mode === 'review') {
+    if (mode === 'form' || mode === 'review' || mode === 'processing') {
       resetDraftState(true);
       return true;
     }
@@ -170,15 +177,46 @@ export default function AddAssetScreen() {
     }
   };
 
+  const getOcrFallbackMessage = (err: unknown): string => {
+    if (err instanceof OcrServiceError) {
+      switch (err.reason) {
+        case 'NO_TEXT_FOUND':
+          return t('ocr.fallbackFailedDesc');
+        case 'PDF_PASSWORD_PROTECTED':
+          return t('ocr.fallbackPdfPasswordDesc');
+        case 'PDF_CORRUPT':
+          return t('ocr.fallbackPdfCorruptDesc');
+        case 'PDF_TOO_LARGE':
+          return t('ocr.fallbackPdfTooLargeDesc');
+        case 'PDF_RENDER_FAILED':
+          return err.message
+            ? `${t('ocr.fallbackPdfRenderFailedDesc')}\n\n(${err.message})`
+            : t('ocr.fallbackPdfRenderFailedDesc');
+        case 'ENGINE_UNAVAILABLE':
+        default:
+          return t('ocr.fallbackUnavailableDesc');
+      }
+    }
+    return t('ocr.fallbackUnavailableDesc');
+  };
+
   const runOcrAndTransition = async (newDocs: AssetDocument[], hintType: DocumentType) => {
     const combinedDocs = [...newDocs];
+    ocrCancelledRef.current = false;
+    setOcrProgress(null);
     updateDraftDocs(combinedDocs);
     setMode('processing');
 
     try {
       const ocrResult = await recognizeDocumentsText(
-        newDocs.map((d) => ({ uri: d.fileUri, mimeType: d.mimeType }))
+        newDocs.map((d) => ({ uri: d.fileUri, mimeType: d.mimeType })),
+        {
+          onProgress: (p) => setOcrProgress(p),
+          isCancelled: () => ocrCancelledRef.current,
+        }
       );
+
+      if (ocrCancelledRef.current) return;
 
       const maskedText = maskSensitivePaymentDetails(ocrResult.fullText);
 
@@ -193,16 +231,18 @@ export default function AddAssetScreen() {
       setExtractionResult(extracted);
       setMode('review');
     } catch (err: any) {
+      if (ocrCancelledRef.current) return;
       // Friendly fallback to manual form with image/PDF attached
-      const isNoText = err instanceof OcrServiceError && err.reason === 'NO_TEXT_FOUND';
       Alert.alert(
         t('ocr.fallbackUnavailableTitle'),
-        isNoText ? t('ocr.fallbackFailedDesc') : t('ocr.fallbackUnavailableDesc'),
+        getOcrFallbackMessage(err),
         [{ text: t('common.ok') }]
       );
       setExtractionResult(null);
       setPrefillValues({ documents: combinedDocs });
       setMode('form');
+    } finally {
+      setOcrProgress(null);
     }
   };
 
@@ -331,7 +371,12 @@ export default function AddAssetScreen() {
         <View style={styles.processingContainer}>
           <ActivityIndicator size="large" color={theme.colors.primary} />
           <Text style={[styles.processingTitle, { color: theme.colors.onSurface }]}>
-            {t('ocr.readingTitle')}
+            {ocrProgress
+              ? t('ocr.readingPage', {
+                  current: ocrProgress.currentPage,
+                  total: ocrProgress.totalPages,
+                })
+              : t('ocr.readingTitle')}
           </Text>
           <Text style={[styles.processingSubtitle, { color: theme.custom.textSecondary }]}>
             {t('ocr.readingSubtitle')}

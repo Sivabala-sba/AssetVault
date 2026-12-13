@@ -1,4 +1,19 @@
 import { NativeModules } from 'react-native';
+import * as FileSystem from 'expo-file-system/legacy';
+import {
+  getPdfPageCount,
+  isPdfRendererAvailable,
+  renderPdfPageToImage,
+  type RenderedPdfPage,
+} from '../../modules/pdf-renderer';
+import {
+  classifyPdfNativeError,
+  getPagesToRenderCount,
+  isPdfDocument,
+  MAX_PDF_SIZE_BYTES,
+  mergeOcrPageTexts,
+  TARGET_PDF_LONG_SIDE_PX,
+} from '../logic/pdfOcr';
 import { resolveDocumentUri } from './documents';
 
 export interface OcrTextBlock {
@@ -12,7 +27,15 @@ export interface OcrResult {
   engineName: string;
 }
 
-export type OcrErrorReason = 'ENGINE_UNAVAILABLE' | 'UNSUPPORTED_FILE' | 'NO_TEXT_FOUND' | 'EXECUTION_ERROR';
+export type OcrErrorReason =
+  | 'ENGINE_UNAVAILABLE'
+  | 'UNSUPPORTED_FILE'
+  | 'NO_TEXT_FOUND'
+  | 'EXECUTION_ERROR'
+  | 'PDF_PASSWORD_PROTECTED'
+  | 'PDF_CORRUPT'
+  | 'PDF_RENDER_FAILED'
+  | 'PDF_TOO_LARGE';
 
 export class OcrServiceError extends Error {
   constructor(
@@ -106,12 +129,58 @@ export function isImageUriSupportedForOcr(uri: string, mimeType?: string): boole
   return !lower.endsWith('.pdf');
 }
 
+export interface PdfRendererAdapter {
+  isAvailable(): boolean;
+  getPageCount(fileUri: string): Promise<number>;
+  renderPageToImage(
+    fileUri: string,
+    pageIndex: number,
+    targetLongSidePx: number
+  ): Promise<RenderedPdfPage>;
+  getFileSize?(fileUri: string): Promise<number | null>;
+  deleteTempFile?(fileUri: string): Promise<void>;
+}
+
+const defaultPdfRendererAdapter: PdfRendererAdapter = {
+  isAvailable: isPdfRendererAvailable,
+  getPageCount: getPdfPageCount,
+  renderPageToImage: renderPdfPageToImage,
+  getFileSize: async (fileUri: string) => {
+    try {
+      const info = await FileSystem.getInfoAsync(fileUri);
+      return info.exists && typeof (info as any).size === 'number' ? (info as any).size : null;
+    } catch {
+      return null;
+    }
+  },
+  deleteTempFile: async (fileUri: string) => {
+    await FileSystem.deleteAsync(fileUri, { idempotent: true }).catch(() => {});
+  },
+};
+
+let activePdfRenderer: PdfRendererAdapter = defaultPdfRendererAdapter;
+
+export function getPdfRendererAdapter(): PdfRendererAdapter {
+  return activePdfRenderer;
+}
+
+export function setPdfRendererAdapter(adapter: PdfRendererAdapter): void {
+  activePdfRenderer = adapter;
+}
+
+export interface RecognizeDocumentsOptions {
+  onProgress?: (progress: { currentPage: number; totalPages: number }) => void;
+  isCancelled?: () => boolean;
+}
+
 /**
- * Runs on-device OCR across one or more document image URIs.
- * Combines text from multi-page captures cleanly.
+ * Runs on-device OCR across one or more document URIs (images and/or PDFs).
+ * PDFs are rendered page-by-page (at most 3 pages), processed with the same OCR
+ * engine, and each temporary page image is deleted immediately after OCR.
  */
 export async function recognizeDocumentsText(
-  files: { uri: string; mimeType?: string }[]
+  files: { uri: string; mimeType?: string }[],
+  options?: RecognizeDocumentsOptions
 ): Promise<OcrResult> {
   const engine = getOcrEngine();
 
@@ -122,31 +191,117 @@ export async function recognizeDocumentsText(
     );
   }
 
-  const imageFiles = files.filter((f) => isImageUriSupportedForOcr(f.uri, f.mimeType));
-  if (imageFiles.length === 0) {
-    throw new OcrServiceError(
-      'UNSUPPORTED_FILE',
-      'Only image files are supported for on-device OCR.'
-    );
-  }
-
   const allBlocks: OcrTextBlock[] = [];
   const pageTexts: string[] = [];
+  let processedSupportedInput = false;
+  const pdfAdapter = getPdfRendererAdapter();
 
-  for (const file of imageFiles) {
-    const resolvedUri = resolveDocumentUri(file.uri);
-    const res = await engine.recognizeText(resolvedUri);
-    if (res.fullText) {
-      pageTexts.push(res.fullText);
-      allBlocks.push(...res.blocks);
+  for (const file of files) {
+    if (options?.isCancelled?.()) {
+      break;
+    }
+
+    if (isPdfDocument(file.uri, file.mimeType)) {
+      processedSupportedInput = true;
+      const resolvedPdfUri = resolveDocumentUri(file.uri);
+
+      if (pdfAdapter.getFileSize) {
+        const size = await pdfAdapter.getFileSize(resolvedPdfUri);
+        if (typeof size === 'number' && size > MAX_PDF_SIZE_BYTES) {
+          throw new OcrServiceError(
+            'PDF_TOO_LARGE',
+            'This PDF is too large for on-device text recognition.'
+          );
+        }
+      }
+
+      if (!pdfAdapter.isAvailable()) {
+        throw new OcrServiceError(
+          'PDF_RENDER_FAILED',
+          'PDF rendering module is not available in this build.'
+        );
+      }
+
+      let pageCount = 0;
+      try {
+        pageCount = await pdfAdapter.getPageCount(resolvedPdfUri);
+      } catch (err) {
+        const reason = classifyPdfNativeError(err);
+        throw new OcrServiceError(reason, (err as any)?.message || 'Unable to open PDF.');
+      }
+
+      const pagesToRead = getPagesToRenderCount(pageCount);
+      if (pagesToRead <= 0) {
+        throw new OcrServiceError('PDF_CORRUPT', 'This PDF contains no readable pages.');
+      }
+
+      for (let pageIndex = 0; pageIndex < pagesToRead; pageIndex++) {
+        if (options?.isCancelled?.()) {
+          break;
+        }
+        options?.onProgress?.({ currentPage: pageIndex + 1, totalPages: pagesToRead });
+
+        let tempImageUri: string | null = null;
+        try {
+          let rendered: RenderedPdfPage;
+          try {
+            rendered = await pdfAdapter.renderPageToImage(
+              resolvedPdfUri,
+              pageIndex,
+              TARGET_PDF_LONG_SIDE_PX
+            );
+          } catch (err) {
+            const reason = classifyPdfNativeError(err);
+            throw new OcrServiceError(reason, (err as any)?.message || 'Failed to render PDF page.');
+          }
+
+          tempImageUri = rendered.uri;
+
+          if (typeof __DEV__ !== 'undefined' && __DEV__) {
+            console.log(
+              `[PDF OCR] Rendered page ${pageIndex + 1}/${pagesToRead}: ${rendered.width}x${rendered.height}px`
+            );
+          }
+
+          if (isImageUriSupportedForOcr(rendered.uri, 'image/jpeg')) {
+            const res = await engine.recognizeText(rendered.uri);
+            if (res.fullText) {
+              pageTexts.push(res.fullText);
+              allBlocks.push(...res.blocks);
+            }
+          }
+        } finally {
+          if (tempImageUri && pdfAdapter.deleteTempFile) {
+            await pdfAdapter.deleteTempFile(tempImageUri);
+          }
+        }
+      }
+      continue;
+    }
+
+    if (isImageUriSupportedForOcr(file.uri, file.mimeType)) {
+      processedSupportedInput = true;
+      const resolvedUri = resolveDocumentUri(file.uri);
+      const res = await engine.recognizeText(resolvedUri);
+      if (res.fullText) {
+        pageTexts.push(res.fullText);
+        allBlocks.push(...res.blocks);
+      }
     }
   }
 
-  const combined = pageTexts.join('\n\n').trim();
+  if (!processedSupportedInput) {
+    throw new OcrServiceError(
+      'UNSUPPORTED_FILE',
+      'Only image and PDF files are supported for on-device OCR.'
+    );
+  }
+
+  const combined = mergeOcrPageTexts(pageTexts);
   if (!combined) {
     throw new OcrServiceError(
       'NO_TEXT_FOUND',
-      'No readable text could be detected in the captured image(s).'
+      'No readable text could be detected in the captured document(s).'
     );
   }
 

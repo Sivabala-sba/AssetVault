@@ -365,6 +365,9 @@
     "appVersion": "App Version",
     "about": "About AssetVault",
     "aboutDesc": "AssetVault — Your home's memory for every bill, warranty, service, and renewal.",
+    "privacyPolicy": "Privacy Policy",
+    "privacyPolicyDesc": "View our privacy disclosure and local-only data practices.",
+    "openPrivacyPolicy": "Read Privacy Policy",
     "comingSoon": "Coming in a later stage"
   },
   "documents": {
@@ -450,6 +453,7 @@
   },
   "ocr": {
     "readingTitle": "Reading document on device...",
+    "readingPage": "Reading page {{current}} of {{total}}",
     "readingSubtitle": "All text recognition runs locally on your phone. Nothing is uploaded.",
     "reviewTitle": "Review Extracted Details",
     "reviewSubtitle": "Check highlighted fields below and tap Save when ready.",
@@ -464,8 +468,12 @@
     "openFullForm": "Edit All Fields in Full Form",
     "saveAsset": "Confirm & Save Asset",
     "fallbackUnavailableTitle": "Manual Entry",
-    "fallbackUnavailableDesc": "On-device text recognition isn't available for this file or runtime. Your document is attached — please enter the details manually.",
-    "fallbackFailedDesc": "We couldn't clearly read text from this image. Your document is attached — please fill in the details manually.",
+    "fallbackUnavailableDesc": "On-device text recognition isn't available on this runtime. Your document is attached — please enter the details manually.",
+    "fallbackFailedDesc": "We couldn't clearly read text from this document. Your document is attached — please fill in the details manually.",
+    "fallbackPdfPasswordDesc": "This PDF is password-protected, so it couldn't be read automatically. Your PDF is attached — please enter the details manually.",
+    "fallbackPdfCorruptDesc": "This PDF could not be opened or appears corrupted. Your file is attached — please enter the details manually.",
+    "fallbackPdfTooLargeDesc": "This PDF is too large for on-device text recognition. Your PDF is attached — please enter the details manually.",
+    "fallbackPdfRenderFailedDesc": "This PDF could not be rendered for text recognition. Your PDF is attached — please enter the details manually.",
     "vehicleFields": "Vehicle Document Details",
     "registrationNumber": "Registration Number",
     "chassisNumber": "Chassis / VIN Number",

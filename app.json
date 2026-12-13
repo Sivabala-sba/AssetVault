@@ -2,7 +2,7 @@
   "expo": {
     "name": "AssetVault",
     "slug": "asset-vault",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -20,7 +20,13 @@
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#1A73E8"
       },
-      "package": "com.assetvault.app"
+      "package": "com.assetvault.app",
+      "versionCode": 3,
+      "permissions": [
+        "android.permission.USE_BIOMETRIC",
+        "android.permission.USE_FINGERPRINT",
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "web": {
       "bundler": "metro",
@@ -41,11 +47,29 @@
       "expo-sqlite",
       "expo-status-bar",
       "expo-sharing",
-      "expo-secure-store"
+      "expo-secure-store",
+      "expo-local-authentication",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "AssetVault accesses your photos to attach bills, warranty cards, and evidence.",
+          "cameraPermission": "AssetVault uses the camera to scan bills, warranty cards, and product labels."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true
     },
-    "scheme": "assetvault"
+    "scheme": "assetvault",
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "f54a21f3-29ac-4e6d-a44b-5d4038582d16"
+      }
+    }
   }
 }
